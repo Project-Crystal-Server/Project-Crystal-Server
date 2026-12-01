@@ -60,6 +60,18 @@ namespace Crystal.TetraMaster
                 return;
             PolFileSys.Init(config.ProfileDir);
 
+            Database.HOST = config.DbHost ?? Database.HOST;
+            Database.PORT = config.DbPort ?? Database.PORT;
+            Database.DB_NAME = config.DbName ?? Database.DB_NAME;
+            Database.USERNAME = config.DbUsername ?? Database.USERNAME;
+            Database.PASSWORD = config.DbPassword ?? Database.PASSWORD;
+
+            PolDatabase.HOST = config.PolDbHost ?? PolDatabase.HOST;
+            PolDatabase.PORT = config.PolDbPort ?? PolDatabase.PORT;
+            PolDatabase.DB_NAME = config.PolDbName ?? PolDatabase.DB_NAME;
+            PolDatabase.USERNAME = config.PolDbUsername ?? PolDatabase.USERNAME;
+            PolDatabase.PASSWORD = config.PolDbPassword ?? PolDatabase.PASSWORD;
+
             // Args
             ProcessArgs(args, out bool startBalancer, out bool startShopMenuServer);
 

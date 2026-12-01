@@ -55,7 +55,7 @@ namespace Crystal.Mahjong
 
 
             Self = this;
-            PolFileSys.Init(".\\profile_data");
+            PolFileSys.Init(System.IO.Path.Combine(".", "profile_data"));
             BalancerChannel = new("Mj-Balancer", MjConstants.POLID_BALANCER, OnReceiveMessage);
             ProfileChannel = new("Mj-Profile", MjConstants.POLID_PROFILE, OnReceiveMessageProfile);
             RankChannel = new("Mj-Rank", MjConstants.POLID_RANK, OnReceiveMessageRank);

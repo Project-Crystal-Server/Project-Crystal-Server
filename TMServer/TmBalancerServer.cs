@@ -20,6 +20,7 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 */
 
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 using Crystal.TetraMaster.Packets;
 using Crystal.Common.MiniGame;
@@ -89,50 +90,40 @@ namespace Crystal.TetraMaster
             if (mgPacket == null)
                 return;
 
-            // Character Pool Request
+            // Character pool register: CS / NS
             if (mgPacket.HasCmd("CR"))
             {
-                MgCommand cmdCR = mgPacket.GetCmd("CR");
-                MgCommand cmdAN = mgPacket.GetCmd("AN");
-                MgCommand cmdCI = mgPacket.GetCmd("CI");
-
-                if (cmdAN != null && cmdCI != null)
-                {
-                    cmdCR.GetParamId(0, out ulong id);
-                    string characterName = cmdAN.GetParamStr(0);
-                    cmdCI.GetParamNumber(0, out int someNumber);
-                    string cardLevelString = cmdCI.GetParamStr(1);
-
-                    string crResponse = new MgPacketBuilder(PacketType.Profile)
-                    .AddCommand("CS", 1)
-                    .Build();
-
-                    PolProfileChannel.Notice(from, crResponse);
-                }
+                bool ok = UpdatePolCharacter(from, mgPacket.GetCmd("CR"), mgPacket.GetCmd("AN"), mgPacket.GetCmd("CI"));
+                MgPacketBuilder response = new MgPacketBuilder(PacketType.Profile);
+                response = ok ? response.AddCommand("CS", 1) : response.AddCommand("NS", -1);
+                PolProfileChannel.Notice(from, response.Build());
             }
-        }
-
-        public void LoadAndWriteGameDataFile(ulong polId)
-        {
-            GameDataFile? dataFile = Database.LoadPlayerGameData(polId);
-            if (dataFile != null)
-                WriteGameDataFile(polId, (GameDataFile)dataFile);
-        }
-
-        private void WriteGameDataFile(ulong polId, GameDataFile gamedata)
-        {
-            byte[] outBuff = new byte[GameDataFile.SIZE];
-            Span<byte> gameDataSpan = outBuff.AsSpan();
-            MemoryMarshal.Write(gameDataSpan, ref gamedata);
-           
-            PolFile file = PolFileSys.OpenFileDirect(polId, 0, 0, "U/g/TM0DataFile", out object fileLock);
-            lock (fileLock)
+            // Character profile set: GK / GG+PE
+            else if (mgPacket.HasCmd("GR"))
             {
-                var fileStream = file.GetDirectFileStream();
-                fileStream.Write(gameDataSpan);
-                fileStream.Close();
+                bool ok = UpdatePolCharacter(from, mgPacket.GetCmd("GR"), mgPacket.GetCmd("AN"), mgPacket.GetCmd("CI"));
+                MgPacketBuilder response = new MgPacketBuilder(PacketType.Profile);
+                response = ok ? response.AddCommand("GK", 1) : response.AddCommand("GG", 1).AddCommand("PE", -1);
+                PolProfileChannel.Notice(from, response.Build());
             }
-            PolFileSys.CloseFile(file);
+        }
+
+        // cmdId: 0x{cid:X16}, subId. CI: n, info (info commas sent as 0x06)
+        private static bool UpdatePolCharacter(string polId, MgCommand cmdId, MgCommand cmdAN, MgCommand cmdCI)
+        {
+            if (cmdId == null || cmdAN == null || cmdCI == null)
+                return false;
+
+            cmdId.GetParamId(0, out ulong contentId, false);
+
+            string name = cmdAN.GetParamStr(0).Trim();
+            string info = cmdCI.ParamCount > 1 ? string.Join(",", Enumerable.Range(1, cmdCI.ParamCount - 1).Select(cmdCI.GetParamStr)) : "";
+            if (name.Length == 0 || name.Length > 16 || info.Length > 64)
+                return false;
+
+            bool ok = PolDatabase.UpdateCharacter(polId, (uint)contentId, name, info);
+            Program.Log.Info($"{polId} set TM content id {(uint)contentId} to \"{name}\" [{info}]: {(ok ? "ok" : "failed")}");
+            return ok;
         }
     }
 }

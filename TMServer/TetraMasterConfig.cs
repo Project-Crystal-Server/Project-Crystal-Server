@@ -37,6 +37,12 @@ namespace Crystal.TetraMaster
         public readonly string DbUsername;
         public readonly string DbPassword;
 
+        public readonly string PolDbHost;
+        public readonly string PolDbPort;
+        public readonly string PolDbName;
+        public readonly string PolDbUsername;
+        public readonly string PolDbPassword;
+
         public TetraMasterConfig(string path)
         {
             Console.ForegroundColor = ConsoleColor.Yellow;
@@ -59,6 +65,14 @@ namespace Crystal.TetraMaster
                     DbName = cfgChildNode.Attributes["database"]?.InnerText;
                     DbUsername = cfgChildNode.Attributes["username"]?.InnerText;
                     DbPassword = cfgChildNode.Attributes["password"]?.InnerText;
+                }
+                if (cfgChildNode.Name.Equals("poldb"))
+                {
+                    PolDbHost = cfgChildNode.Attributes["host"]?.InnerText;
+                    PolDbPort = cfgChildNode.Attributes["port"]?.InnerText;
+                    PolDbName = cfgChildNode.Attributes["database"]?.InnerText;
+                    PolDbUsername = cfgChildNode.Attributes["username"]?.InnerText;
+                    PolDbPassword = cfgChildNode.Attributes["password"]?.InnerText;
                 }
                 if (cfgChildNode.Name.Equals("polauth"))
                 {

@@ -28,18 +28,12 @@ namespace Crystal.TetraMaster.Tables
 {
     class TableDb
     {
-        const string HOST = "127.0.0.1";
-        const string PORT = "3306";
-        const string DB_NAME = "tetra_master";
-        const string USERNAME = "root";
-        const string PASSWORD = "";
-        
         public static TablePlayer LoadTablePlayer(ulong polId)
         {
             MySqlCommand cmd;
             TablePlayer result = null;
 
-            using (MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", HOST, PORT, DB_NAME, USERNAME, PASSWORD)))
+            using (MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", Database.HOST, Database.PORT, Database.DB_NAME, Database.USERNAME, Database.PASSWORD)))
             {
                 try
                 {
@@ -80,7 +74,7 @@ namespace Crystal.TetraMaster.Tables
             string query;
             MySqlCommand cmd;
 
-            using MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", HOST, PORT, DB_NAME, USERNAME, PASSWORD));
+            using MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", Database.HOST, Database.PORT, Database.DB_NAME, Database.USERNAME, Database.PASSWORD));
             try
             {
                 conn.Open();

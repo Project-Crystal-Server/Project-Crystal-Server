@@ -31,7 +31,7 @@ namespace Crystal.Common.MiniGame.Packets
     public class MgPacket
     {
         public readonly PacketType Type;
-        private static readonly Regex FindCmds = new(@"<(?<name>[A-Z][A-Z])>\a([ -~]+)(\u0006[ -~]+)*\a", RegexOptions.Compiled);
+        private static readonly Regex FindCmds = new(@"<(?<name>[A-Z][A-Z])>\a[^\a]*\a", RegexOptions.Compiled);
 
         private readonly string PacketString;
         private readonly Dictionary<string, MgCommand> Cmds;
@@ -122,7 +122,7 @@ namespace Crystal.Common.MiniGame.Packets
             int endPos = data.LastIndexOf('\a');
 
             // Check if valid
-            if (startPos == -1 || endPos == -1 || startPos == endPos)
+            if (startPos == 0 || endPos < startPos)
                 throw new MgInvalidPacketException("Could not find a start or end code.");
 
             // Get name
@@ -137,6 +137,8 @@ namespace Crystal.Common.MiniGame.Packets
         {
             return Name;
         }
+
+        public int ParamCount => Params.Length;
 
         public string GetParamStr(int index)
         {
@@ -160,7 +162,7 @@ namespace Crystal.Common.MiniGame.Packets
         }
 
         // POL ID
-        public bool GetParamId(int index, out ulong result)
+        public bool GetParamId(int index, out ulong result, bool encryptedId = true)
         {
             result = 0;
             string strVal = Params[index];
@@ -175,7 +177,10 @@ namespace Crystal.Common.MiniGame.Packets
                 {
                     byteArray[c++] = (byte)((GetHexVal(strVal[i << 1]) << 4) + GetHexVal(strVal[(i << 1) + 1]));
                 }
-                result = Mg.CryptPolId(BitConverter.ToUInt64(byteArray));
+                if (encryptedId)
+                    result = Mg.CryptPolId(BitConverter.ToUInt64(byteArray));
+                else
+                    result = BitConverter.ToUInt64(byteArray);
                 return true;
             }
             return false;

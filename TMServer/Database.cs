@@ -31,11 +31,11 @@ namespace Crystal.TetraMaster
 {
     class Database
     {
-        const string HOST = "127.0.0.1";
-        const string PORT = "3306";
-        const string DB_NAME = "tetra_master";
-        const string USERNAME = "root";
-        const string PASSWORD = "";
+        public static string HOST = "127.0.0.1";
+        public static string PORT = "3306";
+        public static string DB_NAME = "tetra_master";
+        public static string USERNAME = "root";
+        public static string PASSWORD = "";
         
         public static GameDataFile? LoadPlayerGameData(ulong polId)
         {
@@ -177,6 +177,12 @@ namespace Crystal.TetraMaster
             }
 
             return result;
+        }
+
+        // TODO: newest lastUpdated across player tables, in UTC
+        public static DateTime GetPlayerLastUpdated(ulong polId)
+        {
+            return DateTime.UtcNow;
         }
 
         public static void UpdateInitData(ulong polId, int language, int guild)

@@ -20,8 +20,11 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 */
 
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Crystal.Common;
+using Crystal.Common.PolFileSystem;
 
 namespace Crystal.TetraMaster.Models
 {
@@ -247,6 +250,41 @@ namespace Crystal.TetraMaster.Models
 
         public const int SIZE = 0x3028;
         public const uint FileVersion = 0x300;
+        public const string PATH = "U/g/TM0DataFile";
+
+        // Ret true if file was rewritten
+        public static bool Rebuild(ulong polId)
+        {
+            DateTime dbStamp = Database.GetPlayerLastUpdated(polId);
+            string path = PolFileSys.GetFilePath(polId, PATH);
+
+            if (File.Exists(path) && File.GetLastWriteTimeUtc(path) == dbStamp)
+                return false;
+
+            GameDataFile? gameData = Database.LoadPlayerGameData(polId);
+            if (gameData == null)
+                return false;
+
+            gameData.Value.WriteToFile(polId);
+            File.SetLastWriteTimeUtc(path, dbStamp);
+            return true;
+        }
+
+        public readonly void WriteToFile(ulong polId)
+        {
+            byte[] outBuff = new byte[SIZE];
+            MemoryMarshal.Write(outBuff.AsSpan(), in this);
+
+            SqCrypto.PolIdToPolProData(polId, out ushort volume, out byte domain);
+            PolFile file = PolFileSys.OpenFileDirect(polId, volume, domain, PATH, out object fileLock);
+            lock (fileLock)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(file.FilePath));
+                using FileStream fileStream = file.GetDirectFileStream();
+                fileStream.Write(outBuff);
+            }
+            PolFileSys.CloseFile(file);
+        }
 
         public byte[] CardData
         {
