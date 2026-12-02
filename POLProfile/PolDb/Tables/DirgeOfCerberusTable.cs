@@ -31,7 +31,7 @@ namespace Crystal.POLProfile.PolDb.Tables
         new("z_class", "class", Datatype.USHORT16),
         new("z_mvp", "mvp", Datatype.UINT32),
         new("z_rankpoint", "rankPoint", Datatype.UINT32),
-        ], 0xF8)
+        ], 0x40)
     {
     }
 }

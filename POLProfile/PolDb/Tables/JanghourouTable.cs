@@ -30,7 +30,7 @@ namespace Crystal.POLProfile.PolDb.Tables
             new("z_rlang", "lang", Datatype.BINARY),
             new("z_status", "status", Datatype.SHORT16),
             new("z_contentsno", "contentsNo", Datatype.SHORT16),
-            new("z_polid", "polId", Datatype.CHARACTERS),
+            new("z_polid", "polId", Datatype.CHARACTERS, 0x8),
             new("z_attrstr", "", Datatype.STRINGS, 0x40),
             new("z_attrsl0", "", Datatype.ULONG64),
             new("z_attrsl1", "", Datatype.ULONG64),
@@ -62,7 +62,7 @@ namespace Crystal.POLProfile.PolDb.Tables
             new("z_attrsb5", "", Datatype.SHORT16),
             new("z_attrsb6", "", Datatype.SHORT16),
             new("z_attrsb7", "", Datatype.SHORT16),
-        ], 0xF8)
+        ], 0x100)
     {
     }
 }
