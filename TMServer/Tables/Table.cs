@@ -400,7 +400,10 @@ namespace Crystal.TetraMaster.Tables
                     {
                         string targetCharName = null;
                         for (int i = 1; i < NumMembers; i++)
-                            targetCharName = Members[i]?.Name;
+                        {
+                            if (Members[i]?.Id == kickedPlayer)
+                                targetCharName = Members[i].Name;
+                        }
                         SendKickMessageToTable(kickedPlayer, Members[0].Name, targetCharName);
                         quitAnswer = RemovePlayer(kickedPlayer);
                     }
@@ -658,6 +661,9 @@ namespace Crystal.TetraMaster.Tables
                         Members[i] = null;
                     }
                 }
+
+                if (!deleted)
+                    return -1;
                 NumMembers--;
 
                 if (oldMaster != null && NumMembers > 0)
@@ -669,8 +675,8 @@ namespace Crystal.TetraMaster.Tables
 
         private void SendUpdateMsgToRoom()
         {
-            //string updateMsg = new MgPacketBuilder(MgPacket.PacketType.Lobby).AddTableDataCommand(this).Build();
-            //TableLobbyChannel.Notice(ParentRoomIrcId, updateMsg);
+            string updateMsg = new MgPacketBuilder(PacketType.Lobby).AddTable(GetMgTable()).Build();
+            TableLobbyChannel.Notice(ParentRoomIrcId, updateMsg);
         }
 
         public MgTable GetMgTable()
