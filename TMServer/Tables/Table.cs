@@ -500,14 +500,13 @@ namespace Crystal.TetraMaster.Tables
         private TmGameCommand GetTetCommand()
         {
             return new TmGameCommandBuilder("Tet")
-                            .Param("in", Restrictions.ObserveMode)
-                            .Param("lu", Restrictions.CardPowerMax)
-                            .Param("ll", Restrictions.CardPowerMin)
-                            .Param("au", Restrictions.UnkMax)
-                            .Param("al", Restrictions.UnkMin)
-                            .Param("co", Restrictions.CommentId)
-                            .Param("pa", Restrictions.HasPassword)
-                            .Param("pw", Restrictions.Password)
+                            .Param("bm", Rules.Wager)
+                            .Param("du", Rules.DoubleUp ? 1 : 0)
+                            .Param("st", Rules.SpecialTile ? 1 : 0)
+                            .Param("cb", Rules.ChanceBlock ? 1 : 0)
+                            .Param("ca", Rules.RotatingBlock ? 1 : 0)
+                            .Param("gs", (int)Rules.QuitMode)
+                            .Param("tl", (int)Rules.TimerId)
                             .End();
         }
 
@@ -521,7 +520,7 @@ namespace Crystal.TetraMaster.Tables
                             .Param("al", Restrictions.UnkMin)
                             .Param("co", Restrictions.CommentId)
                             .Param("pa", Restrictions.HasPassword)
-                            .Param("pw", Restrictions.Password)
+                            .ParamHexStr("pw", Restrictions.Password ?? "")
                             .End();
         }
 

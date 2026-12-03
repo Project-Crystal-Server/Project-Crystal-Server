@@ -132,7 +132,7 @@ namespace Crystal.TetraMaster
                     string charaName = optCommand.GetParamHexStr("CN", 0);
 
                     optCommand.GetParamNumber("Ar", 0, out int cardPlacement);
-                    optCommand.GetParamNumber("Cu", 0, out int unk);
+                    optCommand.GetParamNumber("Cu", 0, out int cursor);
                     optCommand.GetParamNumber("Vi", 0, out int vibration);
                     optCommand.GetParamNumber("Se", 0, out int seVolume);
                     optCommand.GetParamNumber("Bgm", 0, out int bgmVolume);
@@ -144,7 +144,7 @@ namespace Crystal.TetraMaster
                     optCommand.GetParamNumber("CT", 0, out int chatTransparency);
                     optCommand.GetParamNumber("HNSS", 0, out int linkHandleId);
 
-                    bool saveResult = Database.SaveOptions(playerPolId, cardPlacement, vibration, seVolume, bgmVolume, acceptTradeRequests, rankingNameHidden, autoMemberDisplay, autoChatDisplay, numChatLines, chatTransparency, linkHandleId);
+                    bool saveResult = Database.SaveOptions(playerPolId, cardPlacement, cursor, vibration, seVolume, bgmVolume, acceptTradeRequests, rankingNameHidden, autoMemberDisplay, autoChatDisplay, numChatLines, chatTransparency, linkHandleId);
                     if (saveResult)
                         GameDataFile.Rebuild(playerPolId);
 

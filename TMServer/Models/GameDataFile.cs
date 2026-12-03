@@ -114,12 +114,12 @@ namespace Crystal.TetraMaster.Models
     public unsafe struct GameDataOptionsSection
     {
         public byte OptCardPlacement;
-        public byte OptUnknown1;
+        public byte OptCursor;
+        public byte OptHideRankingName;
         public byte OptVibration;
         public byte OptSeVolume;
         public byte OptBgmVolume;
         public byte OptTradeAccRequire;
-        public byte OptDisplayRankings;
         public byte OptUnknown2;
 
         public uint TetRuleWager;

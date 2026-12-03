@@ -94,11 +94,12 @@ namespace Crystal.TetraMaster
                         GameDataOptionsSection options = new()
                         {
                             OptCardPlacement = reader.GetByte("cardPlacement"),
+                            OptCursor = reader.GetByte("cursor"),
+                            OptHideRankingName = reader.GetByte("hideRankingName"),
                             OptVibration = reader.GetByte("vibrationEnabled"),
                             OptSeVolume = reader.GetByte("seVolume"),
                             OptBgmVolume = reader.GetByte("bgmVolume"),
                             OptTradeAccRequire = reader.GetByte("acceptTradeRequests"),
-                            OptDisplayRankings = reader.GetByte("hideRankingName"),
                             OptAutoMemberDisplay = reader.GetByte("autoDisplayMembers"),
                             OptAutoChatDisplay = reader.GetByte("autoDisplayChat"),
                             OptChatWindowSize = reader.GetByte("chatWindowSize"),
@@ -114,11 +115,11 @@ namespace Crystal.TetraMaster
                             TetRuleTimeLimit = reader.GetByte("timeLimit"),
 
                             TabObserveType = reader.GetByte("observeType"),
-                            TabCardLevelUpper = reader.GetUInt32("doubleUp"),
-                            TabCardLevelLower = reader.GetUInt32("specialTile"),
-                            TabAUpper = reader.GetUInt32("chanceBlock"),
-                            TabALower = reader.GetByte("rotatingBlock"),
-                            TabComment = reader.GetUInt32("doubleWager"),
+                            TabCardLevelUpper = reader.GetUInt32("cardLevelUpper"),
+                            TabCardLevelLower = reader.GetUInt32("cardLevelLower"),
+                            TabAUpper = reader.GetUInt32("aUpper"),
+                            TabALower = reader.GetByte("aLower"),
+                            TabComment = reader.GetUInt32("commentId"),
                             TabHasPassword = reader.GetByte("hasPassword"),
                             TabPassword = reader.GetString("tablePassword"),
 
@@ -315,7 +316,7 @@ namespace Crystal.TetraMaster
             return roomList;
         }
 
-        public static bool SaveOptions(ulong playerPolId, int cardPlacement, int vibration, int seVolume, int bgmVolume, int acceptTradeRequests, int rankingNameHidden, int autoMemberDisplay, int autoChatDisplay, int numChatLines, int chatTransparency, int linkHandleId)
+        public static bool SaveOptions(ulong playerPolId, int cardPlacement, int cursor, int vibration, int seVolume, int bgmVolume, int acceptTradeRequests, int rankingNameHidden, int autoMemberDisplay, int autoChatDisplay, int numChatLines, int chatTransparency, int linkHandleId)
         {
             string query;
             MySqlCommand cmd;
@@ -327,6 +328,7 @@ namespace Crystal.TetraMaster
                 query = @"
                     UPDATE characters_options SET 
                         cardPlacement = @Ar,
+                        cursor = @Cu,
                         vibrationEnabled = @Vi,
                         seVolume = @Se,
                         bgmVolume = @Bgm,
@@ -342,6 +344,7 @@ namespace Crystal.TetraMaster
                 cmd = new MySqlCommand(query, conn);
                 cmd.Parameters.AddWithValue("@polId", playerPolId);
                 cmd.Parameters.AddWithValue("@Ar", cardPlacement);
+                cmd.Parameters.AddWithValue("@Cu", cursor);
                 cmd.Parameters.AddWithValue("@Vi", vibration);
                 cmd.Parameters.AddWithValue("@Se", seVolume);
                 cmd.Parameters.AddWithValue("@Bgm", bgmVolume);
