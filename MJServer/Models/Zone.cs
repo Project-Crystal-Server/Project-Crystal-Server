@@ -100,7 +100,7 @@ namespace Crystal.Mahjong.Models
                 NumPlayer = (uint)numPlayers,
                 NumRooms = (uint)RoomList.Count,
                 RoomNum = FileIndex,
-                GameData = Mg.Encoding.GetBytes(Name),
+                GameData = GameData,
                 IrcHost = IrcHost,
                 UnkRequired = 1
             };
