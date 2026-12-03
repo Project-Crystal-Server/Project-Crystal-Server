@@ -442,6 +442,19 @@ namespace Crystal.TetraMaster.Tables
                         ).Build();
                     TableLobbyChannel.Notice(from, response);
                 }
+                // Table exit from game screen
+                else if (packet.HasCommand("GameExit"))
+                {
+                    RemovePlayer(SqCrypto.PolProDataToPolId(from, 0, 0));
+                    UpdateTable();
+
+                    // Always succeed
+                    string response = new TmPacketBuilder(0x41, 0x0E, 0x00)
+                        .Command(new TmGameCommandBuilder("GameEA")
+                            .Param("Exit", 1).End()
+                        ).Build();
+                    TableLobbyChannel.Notice(from, response);
+                }
                 // Ping/Pong
                 else if (packet.HasCommand("Pong"))
                 {
