@@ -74,11 +74,12 @@ namespace Crystal.TetraMaster.TmGame
         byte CurrentTurn;
         byte CurrentPlayerIndx;
         
-        public Game(Table parent, bool isComGame, uint numPlayers)
+        public Game(Table parent, bool isComGame, uint numPlayers, TableRules rules)
         {
             ParentTable = parent;
             ComGame = isComGame;
             NumPlayers = numPlayers;
+            GameRules = rules;
 
 
             if (isComGame)
@@ -120,6 +121,7 @@ namespace Crystal.TetraMaster.TmGame
                         break;
                     case State.StartGame:
                         StartGame();
+                        GameState = State.PlayNewRound;
                         break;
                 }
                 Thread.Sleep(1000);
@@ -178,17 +180,35 @@ namespace Crystal.TetraMaster.TmGame
             }
             else
             {
+                // Seat order
+                object[] gameIds = new object[CurrentNumPlayers];
+                string[] names = new string[CurrentNumPlayers];
+                for (int i = 0; i < CurrentNumPlayers; i++)
+                {
+                    gameIds[i] = (int)PlayerList[i].GameId;
+                    names[i] = PlayerList[i].CharaName ?? "";
+                }
+
+                // Wager, special tile, chance block, rotating block, timer, double up, quit mode
+                string vsGameInit = new TmPacketBuilder(0x43, 0x01, 0x00)
+                            .Command(new TmGameCommandBuilder("VsGameInit")
+                            .Param("N", CurrentNumPlayers)
+                            .Param("ID", gameIds)
+                            .ParamHexStr("CN", names)
+                            .Param("R",
+                                (int)GameRules.Wager,
+                                GameRules.SpecialTile ? 1 : 0,
+                                GameRules.ChanceBlock ? 1 : 0,
+                                GameRules.RotatingBlock ? 1 : 0,
+                                (int)GameRules.TimerId,
+                                GameRules.DoubleUp ? 1 : 0,
+                                (int)GameRules.QuitMode)
+                            .End()
+                            ).Build();
+
                 for (int i = 0; i < CurrentNumPlayers; i++)
                 {
                     string target = SqCrypto.PolIdToPolProData(PlayerList[i].Id);
-                    string vsGameInit = new TmPacketBuilder(0x43, 0x01, 0x00)
-                                .Command(new TmGameCommandBuilder("VsGameInit")
-                                .Param("N", CurrentNumPlayers)
-                                .Param("ID", 0x12, 0x13)
-                                .ParamHexStr("CN", "Test1", "Test2")
-                                .Param("R", 1, 2, 3, 4, 5, 6)
-                                .End()
-                                ).Build();
                     ParentTable.TableLobbyChannel.Notice(target, vsGameInit);
                 }
             }
@@ -219,13 +239,13 @@ namespace Crystal.TetraMaster.TmGame
             }
         }
 
-        public int AddPlayer(ulong id, int domain, int volume, int handleId, string charaName, string handleName)
+        public int AddPlayer(ulong id, uint gameId, int domain, int volume, int handleId, string charaName, string handleName)
         {
-            lock (this) { 
+            lock (this) {
                 if (NumPlayers > 3)
                     return -1;
 
-                GamePlayer player = new(id, handleId, charaName, handleName);
+                GamePlayer player = new(id, gameId, handleId, charaName, handleName);
                     //TableDb.LoadGamePlayer(id, domain, volume);
                 if (player == null)
                     return -2;
@@ -248,8 +268,8 @@ namespace Crystal.TetraMaster.TmGame
                 case State.CardSelect:
                     if (packet.HasCommand("CardSelect"))
                     {
-                        var player = PolId2Player[from];
-                        PlayerSelectedCards(player, packet);
+                        if (PolId2Player.TryGetValue(from, out GamePlayer player))
+                            PlayerSelectedCards(player, packet);
                     }    
                     break;
             }
@@ -257,21 +277,43 @@ namespace Crystal.TetraMaster.TmGame
 
         private void PlayerSelectedCards(GamePlayer player, TmPacket packet)
         {
-            // Load all the cards
-            TmGameCommand cardSelect = packet.GetCommand("CardSelect");
-            cardSelect.GetParamNumber("C", 0, out int numCards);
-            for (int i = 0; i < numCards; i++)
+            lock (this)
             {
-                TmGameCommand card = packet.GetCommand($"N{i}");
-                card.GetParamNumber("D", 0, out int cardData0);
-                card.GetParamNumber("D", 1, out int cardData1);
-                card.GetParamNumber("D", 2, out int cardData2);
-                card.GetParamNumber("D", 3, out int cardData3);
-                card.GetParamNumber("D", 4, out int cardData4);
-                card.GetParamNumber("D", 5, out int cardData5);
-                card.GetParamNumber("D", 6, out int cardData6);
-                card.GetParamNumber("D", 7, out int cardData7);
+                if (player.CardSelectDone)
+                    return;
+
+                // Load hand
+                TmGameCommand cardSelect = packet.GetCommand("CardSelect");
+                cardSelect.GetParamNumber("C", 0, out int numCards);
+                numCards = Math.Min(numCards, player.CurrentHand.Length);
+                for (int i = 0; i < numCards; i++)
+                {
+                    TmGameCommand card = packet.GetCommand($"N{i}");
+                    if (card == null)
+                        continue;
+                    card.GetParamNumber("D", 0, out int portrait);
+                    card.GetParamNumber("D", 1, out int offense);
+                    card.GetParamNumber("D", 2, out int type);
+                    card.GetParamNumber("D", 3, out int pDefense);
+                    card.GetParamNumber("D", 4, out int mDefense);
+                    card.GetParamNumber("D", 5, out int directions);
+                    player.CurrentHand[i] = new GameCard
+                    {
+                        Portrait = (ushort)portrait,
+                        Offense = (byte)offense,
+                        Type = (byte)type,
+                        PhysicalDefense = (byte)pDefense,
+                        MagicalDefense = (byte)mDefense,
+                        Directions = (byte)directions
+                    };
+                }
+                player.CardSelectDone = true;
             }
+
+            // Seat order
+            object[] done = new object[CurrentNumPlayers];
+            for (int i = 0; i < CurrentNumPlayers; i++)
+                done[i] = PlayerList[i].CardSelectDone ? 1 : 0;
 
             // Inform other players cards were selected
             for (int i = 0; i < CurrentNumPlayers; i++)
@@ -279,7 +321,7 @@ namespace Crystal.TetraMaster.TmGame
                 string target = SqCrypto.PolIdToPolProData(PlayerList[i].Id);
                 string cardSelectSend = new TmPacketBuilder(0x43, 0x07, 0x00)
                             .Command(new TmGameCommandBuilder("CardSelect")
-                            .Param("Ans", PlayerList[0].CardSelectDone ? 1 : 0, PlayerList[1].CardSelectDone ? 1 : 0)
+                            .Param("Ans", done)
                             .Param("Ok", PlayerList[i].Id == player.Id ? 1 : 0)
                             .End()
                             ).Build();

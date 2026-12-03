@@ -49,11 +49,12 @@ namespace Crystal.TetraMaster.Tables
                     while (reader.Read())
                     {
                         ulong charaId = reader.GetUInt64("polId");
+                        uint gameId = reader.GetUInt32("gameId");
                         string charaName = reader.GetString("characterName");
                         uint avgRank = reader.GetUInt32("avgRank");
                         uint money = reader.GetUInt32("money");
                         uint vsRating = reader.GetUInt32("vsRating");
-                        result = new TablePlayer(charaId, charaName, avgRank, money, vsRating);
+                        result = new TablePlayer(charaId, gameId, charaName, avgRank, money, vsRating);
                     }
                 }
                 catch (MySqlException e)

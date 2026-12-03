@@ -199,7 +199,7 @@ namespace Crystal.TetraMaster.Tables
                     {
                         if (CurrentGame != null)
                             return;
-                        CurrentGame = new Game(this, true, NumMembers);
+                        CurrentGame = new Game(this, true, NumMembers, Rules);
                     }
 
                     // Response
@@ -226,7 +226,7 @@ namespace Crystal.TetraMaster.Tables
                 {
                     if (CurrentGame != null)
                         return;
-                    CurrentGame = new Game(this, false, NumMembers);
+                    CurrentGame = new Game(this, false, NumMembers, Rules);
 
                     for (int i = 1; i < NumMembers; i++)
                     {
@@ -257,7 +257,14 @@ namespace Crystal.TetraMaster.Tables
                     string charaName = reqPacket.GetParamHexStr("CN", 0);
                     string handleName = reqPacket.GetParamHexStr("HN", 0);
 
-                    int result = CurrentGame.AddPlayer(playerId, domain, volume, handleId, charaName, handleName);
+                    uint gameId = 0;
+                    for (int i = 0; i < NumMembers; i++)
+                    {
+                        if (Members[i].Id == playerId)
+                            gameId = Members[i].GameId;
+                    }
+
+                    int result = CurrentGame.AddPlayer(playerId, gameId, domain, volume, handleId, charaName, handleName);
 
                     // Response codes
                     int answer = 1;
