@@ -94,7 +94,7 @@ namespace Crystal.TetraMaster
                         GameDataOptionsSection options = new()
                         {
                             OptCardPlacement = reader.GetByte("cardPlacement"),
-                            OptCursor = reader.GetByte("cursor"),
+                            OptCursor = reader.GetByte("cu"),
                             OptHideRankingName = reader.GetByte("hideRankingName"),
                             OptVibration = reader.GetByte("vibrationEnabled"),
                             OptSeVolume = reader.GetByte("seVolume"),
@@ -214,11 +214,6 @@ namespace Crystal.TetraMaster
             }
         }
 
-        public static void SetOptions(ulong polId)
-        {
-
-        }
-
         public static void SetDeckName(ulong polid, uint index, string name)
         {
         }
@@ -328,7 +323,7 @@ namespace Crystal.TetraMaster
                 query = @"
                     UPDATE characters_options SET 
                         cardPlacement = @Ar,
-                        cursor = @Cu,
+                        cu = @Cu,
                         vibrationEnabled = @Vi,
                         seVolume = @Se,
                         bgmVolume = @Bgm,
