@@ -300,7 +300,7 @@ namespace Crystal.TetraMaster.Tables
                     TableLobbyChannel.Notice(from, resultMsg);
                 }
                 // Table set rules and restrictions
-                else if (packet.HasCommand("Tet") && packet.HasCommand("Tab"))
+                else if (!packet.HasCommand("Save") && packet.HasCommand("Tet") && packet.HasCommand("Tab"))
                 {
                     // Rules
                     TmGameCommand tet = packet.GetCommand("Tet");
@@ -330,35 +330,40 @@ namespace Crystal.TetraMaster.Tables
                     SendRulesAndRestrictions(from);
                     UpdateTable();
                 }
-                // Table save rules
-                else if (packet.HasCommand("Save") && packet.HasCommand("Tet"))
+                // Table save settings
+                else if (packet.HasCommand("Save"))
                 {
-                    // Rules
-                    TmGameCommand tet = packet.GetCommand("Tet");
-                    tet.GetParamNumber("bm", 0, out int wager);
-                    tet.GetParamNumber("du", 0, out int doubleUp);
-                    tet.GetParamNumber("st", 0, out int specialTile);
-                    tet.GetParamNumber("cb", 0, out int chanceBlock);
-                    tet.GetParamNumber("ca", 0, out int rotatingBlock);
-                    tet.GetParamNumber("gs", 0, out int quitType);
-                    tet.GetParamNumber("tl", 0, out int timerId);
-                    Database.SaveRules(from, (uint)wager, doubleUp == 1, specialTile == 1, chanceBlock == 1, rotatingBlock == 1, (byte)quitType, (byte)timerId);
-                }
-                // Table save restrictions
-                else if (packet.HasCommand("Save") && packet.HasCommand("Tab"))
-                {
-                    TmGameCommand tab = packet.GetCommand("Tab");
-                    tab.GetParamNumber("in", 0, out int observeMode);
-                    tab.GetParamNumber("lu", 0, out int cardLevelUpper);
-                    tab.GetParamNumber("ll", 0, out int cardLevelLower);
-                    tab.GetParamNumber("au", 0, out int unkUpper);
-                    tab.GetParamNumber("al", 0, out int unkLower);
-                    tab.GetParamNumber("co", 0, out int commentId);
-                    tab.GetParamNumber("pa", 0, out int pwdEnable);
-                    string password = null;
-                    if (pwdEnable == 1)
-                        password = tab.GetParamHexStr("pw", 0);
-                    Database.SaveRestrictions(from, (byte)observeMode, (uint)cardLevelLower, (uint)cardLevelUpper, (uint)unkLower, (uint)unkUpper, (byte)commentId, (byte)pwdEnable, password);
+                    TmGameCommand saveCmd = packet.GetCommand("Save");
+                    saveCmd.GetParamNumber("Game", 0, out int onRuleSettings);
+                    saveCmd.GetParamNumber("Tbl", 0, out int onTableSettings);
+                    if (packet.HasCommand("Tet"))
+                    {
+                        TmGameCommand tet = packet.GetCommand("Tet");
+                        tet.GetParamNumber("bm", 0, out int wager);
+                        tet.GetParamNumber("du", 0, out int doubleUp);
+                        tet.GetParamNumber("st", 0, out int specialTile);
+                        tet.GetParamNumber("cb", 0, out int chanceBlock);
+                        tet.GetParamNumber("ca", 0, out int rotatingBlock);
+                        tet.GetParamNumber("gs", 0, out int quitType);
+                        tet.GetParamNumber("tl", 0, out int timerId);
+                        Database.SaveRuleSettings(SqCrypto.PolProDataToPolId(from, 0, 0), (uint)wager, doubleUp == 1, specialTile == 1, chanceBlock == 1, rotatingBlock == 1, (byte)quitType, (byte)timerId);
+                    }
+
+                    if (packet.HasCommand("Tab"))
+                    {
+                        TmGameCommand tab = packet.GetCommand("Tab");
+                        tab.GetParamNumber("in", 0, out int observeMode);
+                        tab.GetParamNumber("lu", 0, out int cardLevelUpper);
+                        tab.GetParamNumber("ll", 0, out int cardLevelLower);
+                        tab.GetParamNumber("au", 0, out int unkUpper);
+                        tab.GetParamNumber("al", 0, out int unkLower);
+                        tab.GetParamNumber("co", 0, out int commentId);
+                        tab.GetParamNumber("pa", 0, out int pwdEnable);
+                        string password = null;
+                        if (pwdEnable == 1)
+                            password = tab.GetParamHexStr("pw", 0);
+                        Database.SaveTableSettings(SqCrypto.PolProDataToPolId(from, 0, 0), (byte)observeMode, (uint)cardLevelLower, (uint)cardLevelUpper, (uint)unkLower, (uint)unkUpper, (byte)commentId, (byte)pwdEnable, password);
+                    }
                 }
                 // Table member list request
                 else if (packet.HasCommand("GameM"))

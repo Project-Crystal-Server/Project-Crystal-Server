@@ -56,8 +56,8 @@ namespace Crystal.TetraMaster
                         LEFT JOIN characters_data ON characters.polId = characters_data.polId
                         LEFT JOIN characters_data_cards ON characters.polId = characters_data_cards.polId
                         LEFT JOIN characters_options ON characters.polId = characters_options.polId
-                        LEFT JOIN characters_options_rule_settings ON characters.gameId = characters_options_rule_settings.gameId
-                        LEFT JOIN characters_options_table_settings ON characters.gameId = characters_options_table_settings.gameId
+                        LEFT JOIN characters_options_rule_settings ON characters.polId = characters_options_rule_settings.polId
+                        LEFT JOIN characters_options_table_settings ON characters.polId = characters_options_table_settings.polId
                         WHERE characters.polId = @polId";
                     cmd = new MySqlCommand(query, conn);
                     cmd.Parameters.AddWithValue("@polId", polId);
@@ -368,7 +368,7 @@ namespace Crystal.TetraMaster
             return false;
         }
 
-        public static bool SaveRules(ulong gameId, uint wager, bool doubleUp, bool specialTile, bool chanceBlock, bool rotatingBlock, byte quitType, byte timerId)
+        public static bool SaveRuleSettings(ulong playerPolId, uint wager, bool doubleUp, bool specialTile, bool chanceBlock, bool rotatingBlock, byte quitType, byte timerId)
         {
             string query;
             MySqlCommand cmd;
@@ -378,18 +378,20 @@ namespace Crystal.TetraMaster
             {
                 conn.Open();
                 query = @"
-                    UPDATE characters_options_rule_settings SET 
+                    INSERT INTO characters_options_rule_settings
+                        (polId, wager, doubleUp, specialTile, chanceBlock, rotatingBlock, quitMode, timeLimit)
+                    VALUES
+                        (@polId, @bm, @du, @st, @cb, @ca, @gs, @tl)
+                    ON DUPLICATE KEY UPDATE
                         wager = @bm,
                         doubleUp = @du,
                         specialTile = @st,
                         chanceBlock = @cb,
                         rotatingBlock = @ca,
-                        quitType = @gs,
-                        timerId = @tl
-                    WHERE 
-                        gameId = @gameId";
+                        quitMode = @gs,
+                        timeLimit = @tl";
                 cmd = new MySqlCommand(query, conn);
-                cmd.Parameters.AddWithValue("@gameId", gameId);
+                cmd.Parameters.AddWithValue("@polId", playerPolId);
                 cmd.Parameters.AddWithValue("@bm", wager);
                 cmd.Parameters.AddWithValue("@du", doubleUp);
                 cmd.Parameters.AddWithValue("@st", specialTile);
@@ -411,7 +413,7 @@ namespace Crystal.TetraMaster
             return false;
         }
 
-        public static bool SaveRestrictions(ulong gameId, byte observeMode, uint cardLevelLower, uint cardLevelUpper, uint unkLower, uint unkUpper, byte commentId, byte pwdEnable, string password)
+        public static bool SaveTableSettings(ulong playerPolId, byte observeMode, uint cardLevelLower, uint cardLevelUpper, uint unkLower, uint unkUpper, byte commentId, byte pwdEnable, string password)
         {
             string query;
             MySqlCommand cmd;
@@ -421,19 +423,21 @@ namespace Crystal.TetraMaster
             {
                 conn.Open();
                 query = @"
-                    UPDATE characters_options_table_settings SET 
+                    INSERT INTO characters_options_table_settings
+                        (polId, observeType, cardLevelLower, cardLevelUpper, aLower, aUpper, commentId, hasPassword, tablePassword)
+                    VALUES
+                        (@polId, @in, @ll, @lu, @al, @au, @co, @pa, @pw)
+                    ON DUPLICATE KEY UPDATE
                         observeType = @in,
                         cardLevelLower = @ll,
                         cardLevelUpper = @lu,
-                        unkLower = @al,
-                        unkUpper = @au,
+                        aLower = @al,
+                        aUpper = @au,
                         commentId = @co,
-                        pwdEnable = @pa,
-                        password = @pw
-                    WHERE 
-                        gameId = @gameId";
+                        hasPassword = @pa,
+                        tablePassword = @pw";
                 cmd = new MySqlCommand(query, conn);
-                cmd.Parameters.AddWithValue("@gameId", gameId);
+                cmd.Parameters.AddWithValue("@polId", playerPolId);
                 cmd.Parameters.AddWithValue("@in", observeMode);
                 cmd.Parameters.AddWithValue("@ll", cardLevelLower);
                 cmd.Parameters.AddWithValue("@lu", cardLevelUpper);
@@ -441,7 +445,7 @@ namespace Crystal.TetraMaster
                 cmd.Parameters.AddWithValue("@au", unkUpper);
                 cmd.Parameters.AddWithValue("@co", commentId);
                 cmd.Parameters.AddWithValue("@pa", pwdEnable);
-                cmd.Parameters.AddWithValue("@pw", password);
+                cmd.Parameters.AddWithValue("@pw", password ?? "");
                 cmd.ExecuteNonQuery();
                 return true;
             }
