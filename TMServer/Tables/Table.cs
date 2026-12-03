@@ -404,9 +404,18 @@ namespace Crystal.TetraMaster.Tables
                             if (Members[i]?.Id == kickedPlayer)
                                 targetCharName = Members[i].Name;
                         }
-                        SendKickMessageToTable(kickedPlayer, Members[0].Name, targetCharName);
-                        quitAnswer = RemovePlayer(kickedPlayer);
+                        if (targetCharName != null)
+                        {
+                            SendKickMessageToTable(kickedPlayer, Members[0].Name, targetCharName);
+                            quitAnswer = RemovePlayer(kickedPlayer);
+                        }
+                        else
+                            quitAnswer = -1;
                     }
+
+                    // Not at table
+                    if (quitAnswer < 0)
+                        quitAnswer = -32873;
 
                     // Response
                     UpdateTable();
