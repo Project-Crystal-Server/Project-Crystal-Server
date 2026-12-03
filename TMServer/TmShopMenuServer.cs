@@ -107,6 +107,13 @@ namespace Crystal.TetraMaster
                     init.GetParamNumber("L", 0, out int language);
                     init.GetParamNumber("GLD", 0, out int guild);
 
+                    // OpCode 1: first login after creation
+                    if (packet.OpCode == 1)
+                    {
+                        bool created = Database.CreateCharacter(playerPolId, (uint)gameId, charaName, language, guild);
+                        Program.Log.Info($"Created TM character \"{charaName}\" (game id {(uint)gameId}) for {playerPolId:X16}: {(created ? "ok" : "failed")}");
+                    }
+
                     Database.UpdateInitData(playerPolId, language, guild);
                     bool dataFileChanged = GameDataFile.Rebuild(playerPolId);
 

@@ -185,6 +185,35 @@ namespace Crystal.TetraMaster
             return DateTime.UtcNow;
         }
 
+        public static bool CreateCharacter(ulong polId, uint gameId, string characterName, int language, int guild)
+        {
+            using MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", HOST, PORT, DB_NAME, USERNAME, PASSWORD));
+            try
+            {
+                conn.Open();
+                MySqlCommand cmd = new(@"
+                    INSERT INTO characters (polId, gameId, characterName, language, guild)
+                    VALUES (@polId, @gameId, @name, @lang, @guild)
+                    ON DUPLICATE KEY UPDATE gameId = VALUES(gameId), characterName = VALUES(characterName), language = VALUES(language), guild = VALUES(guild)", conn);
+                cmd.Parameters.AddWithValue("@polId", polId);
+                cmd.Parameters.AddWithValue("@gameId", gameId);
+                cmd.Parameters.AddWithValue("@name", characterName ?? "");
+                cmd.Parameters.AddWithValue("@lang", (byte)Math.Clamp(language, 0, 255));
+                cmd.Parameters.AddWithValue("@guild", (byte)Math.Clamp(guild, 0, 255));
+                cmd.ExecuteNonQuery();
+                return true;
+            }
+            catch (MySqlException e)
+            {
+                Program.Log.Error(e.ToString());
+                return false;
+            }
+            finally
+            {
+                conn.Dispose();
+            }
+        }
+
         public static void UpdateInitData(ulong polId, int language, int guild)
         {
             string query;
