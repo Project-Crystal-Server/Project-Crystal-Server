@@ -19,13 +19,16 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-using System;
-using MySqlConnector;
-using System.Collections.Generic;
-using Crystal.TetraMaster.Models;
-using System.Data;
-using Crystal.TetraMaster.Tables;
 using Crystal.Common.MiniGame;
+using Crystal.TetraMaster.Models;
+using Crystal.TetraMaster.Tables;
+using MySqlConnector;
+using Org.BouncyCastle.Bcpg;
+using System;
+using System.Collections.Generic;
+using System.Data;
+using static Crystal.TetraMaster.Packets.TmPacket;
+using static System.Net.Mime.MediaTypeNames;
 
 namespace Crystal.TetraMaster
 {
@@ -352,6 +355,94 @@ namespace Crystal.TetraMaster
                 cmd.Parameters.AddWithValue("@HNSS", linkHandleId);
                 cmd.ExecuteNonQuery();
 
+                return true;
+            }
+            catch (MySqlException e)
+            {
+                Program.Log.Error(e.ToString());
+            }
+            finally
+            {
+                conn.Dispose();
+            }
+            return false;
+        }
+
+        public static bool SaveRules(ulong gameId, uint wager, bool doubleUp, bool specialTile, bool chanceBlock, bool rotatingBlock, byte quitType, byte timerId)
+        {
+            string query;
+            MySqlCommand cmd;
+
+            using MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", HOST, PORT, DB_NAME, USERNAME, PASSWORD));
+            try
+            {
+                conn.Open();
+                query = @"
+                    UPDATE characters_options_rule_settings SET 
+                        wager = @bm,
+                        doubleUp = @du,
+                        specialTile = @st,
+                        chanceBlock = @cb,
+                        rotatingBlock = @ca,
+                        quitType = @gs,
+                        timerId = @tl
+                    WHERE 
+                        gameId = @gameId";
+                cmd = new MySqlCommand(query, conn);
+                cmd.Parameters.AddWithValue("@gameId", gameId);
+                cmd.Parameters.AddWithValue("@bm", wager);
+                cmd.Parameters.AddWithValue("@du", doubleUp);
+                cmd.Parameters.AddWithValue("@st", specialTile);
+                cmd.Parameters.AddWithValue("@cb", chanceBlock);
+                cmd.Parameters.AddWithValue("@ca", rotatingBlock);
+                cmd.Parameters.AddWithValue("@gs", quitType);
+                cmd.Parameters.AddWithValue("@tl", timerId);
+                cmd.ExecuteNonQuery();
+                return true;
+            }
+            catch (MySqlException e)
+            {
+                Program.Log.Error(e.ToString());
+            }
+            finally
+            {
+                conn.Dispose();
+            }
+            return false;
+        }
+
+        public static bool SaveRestrictions(ulong gameId, byte observeMode, uint cardLevelLower, uint cardLevelUpper, uint unkLower, uint unkUpper, byte commentId, byte pwdEnable, string password)
+        {
+            string query;
+            MySqlCommand cmd;
+
+            using MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", HOST, PORT, DB_NAME, USERNAME, PASSWORD));
+            try
+            {
+                conn.Open();
+                query = @"
+                    UPDATE characters_options_table_settings SET 
+                        observeType = @in,
+                        cardLevelLower = @ll,
+                        cardLevelUpper = @lu,
+                        unkLower = @al,
+                        unkUpper = @au,
+                        commentId = @co,
+                        pwdEnable = @pa,
+                        password = @pw
+                    WHERE 
+                        gameId = @gameId";
+                cmd = new MySqlCommand(query, conn);
+                cmd.Parameters.AddWithValue("@gameId", gameId);
+                cmd.Parameters.AddWithValue("@in", observeMode);
+                cmd.Parameters.AddWithValue("@ll", cardLevelLower);
+                cmd.Parameters.AddWithValue("@lu", cardLevelUpper);
+                cmd.Parameters.AddWithValue("@al", unkLower);
+                cmd.Parameters.AddWithValue("@au", unkUpper);
+                cmd.Parameters.AddWithValue("@co", commentId);
+                cmd.Parameters.AddWithValue("@pa", pwdEnable);
+                cmd.Parameters.AddWithValue("@pw", password);
+                cmd.ExecuteNonQuery();
                 return true;
             }
             catch (MySqlException e)
