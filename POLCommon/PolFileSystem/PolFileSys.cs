@@ -20,6 +20,7 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 */
 
 using System.Collections.Generic;
+using System.IO;
 
 namespace Crystal.Common.PolFileSystem
 {
@@ -31,10 +32,17 @@ namespace Crystal.Common.PolFileSystem
         private static Dictionary<byte, string> DomainToPath = new Dictionary<byte, string>();
         
         public static void Init(string rootPath) {
-            DomainToPath.Add(0x00, $"{rootPath}\\playonline");
-            DomainToPath.Add(0x01, $"{rootPath}\\finalfantasyxi");
-            DomainToPath.Add(0x02, $"{rootPath}\\tetramaster");
-            DomainToPath.Add(0x03, $"{rootPath}\\jangho");
+            DomainToPath.Add(0x00, Path.Combine(rootPath, "playonline"));
+            DomainToPath.Add(0x01, Path.Combine(rootPath, "finalfantasyxi"));
+            DomainToPath.Add(0x02, Path.Combine(rootPath, "tetramaster"));
+            DomainToPath.Add(0x03, Path.Combine(rootPath, "jangho"));
+        }
+
+        // Domain from the ID's bits, same as POLProfile
+        public static string GetFilePath(ulong polId, string path)
+        {
+            string polIdStr = SqCrypto.PolIdToPolProData(polId, out _, out byte domain);
+            return Path.Combine(GetPath(domain), polIdStr, path);
         }
 
         private static string GetPath(byte domain)
@@ -50,7 +58,7 @@ namespace Crystal.Common.PolFileSystem
             string polIdStr = SqCrypto.PolIdToPolProData(polId);
             string domainPath = GetPath(domain);
 
-            string filePath = $"{domainPath}\\{polIdStr}\\{path}";
+            string filePath = Path.Combine(domainPath, polIdStr, path);
             string key = $"{filePath}_{dataOffset:X}";
 
             // Check for reference

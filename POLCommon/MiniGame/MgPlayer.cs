@@ -69,7 +69,7 @@ namespace Crystal.Common.MiniGame
             Class = player.Class;
             Name = player.Name;
 
-            Array.Copy(GameData, player.GameData, 0x20);
+            Array.Copy(player.GameData, GameData, 0x20);
         }
 
         public string ToUpdCmd()

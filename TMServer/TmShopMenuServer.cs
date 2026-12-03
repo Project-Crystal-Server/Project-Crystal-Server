@@ -26,8 +26,10 @@ using static Crystal.TetraMaster.Packets.TmPacket;
 using Crystal.Common.MiniGame;
 using Crystal.Common.MiniGame.Packets;
 using Crystal.TetraMaster.Models;
+using Crystal.Common.PolClient;
 using Crystal.Common.PolFileSystem;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Crystal.TetraMaster
 {
@@ -62,14 +64,7 @@ namespace Crystal.TetraMaster
                 zone.Init();
 
             // Open Game Channel
-            PolShopMenuChannel.Connect("127.0.0.1", 51241);
-            while (!PolShopMenuChannel.IsAuthenticated())
-            {
-                if (PolShopMenuChannel.AuthenticationFailed())
-                {
-                    return false;
-                }
-            }
+            PolShopMenuChannel.ConnectAndAuthenticate("127.0.0.1", MgConstants.MG_IRC_PORT);
             return true;
         }
 
@@ -81,7 +76,21 @@ namespace Crystal.TetraMaster
 
             Program.Log.Debug($"Received Msg [{from}]: {data}");
 
-            // Is initializing user?
+            // Managing POLPRO Character Data
+            if (mgPacket.Type == PacketType.Profile)
+            {
+                // Create New Character
+                if (mgPacket.GetCmd("CR").GetParamId(0, out ulong contentId))
+                {
+                    string name = mgPacket.GetCmd("AN").GetParamStr(0);
+                    if (name != null && mgPacket.GetCmd("CI").GetParamNumber(0, out int ci))
+                    {
+
+                    }
+                }
+            }
+
+            // Game Packets
             if (mgPacket.Type == PacketType.Game)
             {
                 TmPacket packet = new(mgPacket.GetGamePacketData());
@@ -95,25 +104,17 @@ namespace Crystal.TetraMaster
                     init.GetParamNumber("Vol", 0, out int volume);
                     string charaName = init.GetParamHexStr("CN", 0);
                     init.GetParamId("GID", 0, out ulong gameId);
+                    gameId = Mg.CryptPolId(gameId);
                     init.GetParamNumber("L", 0, out int language);
                     init.GetParamNumber("GLD", 0, out int guild);
 
-                    playerPolId = Mg.TmKey(playerPolId);
+                    Database.UpdateInitData(playerPolId, (uint)gameId, charaName, language, guild);
+                    bool dataFileChanged = GameDataFile.Rebuild(playerPolId);
 
-                    // Write the gamedatafile
-                    // Gotta shim this here:
-                    // Load player from DB and refresh the player data file. This would normally happen somewhere else.
-                    LoadAndWriteGameDataFile(playerPolId);
-
-                    // Update Database
-                    Database.UpdateInitData(playerPolId, language, guild);
-
-                    // Get player
-
-                    // Response
+                    // 2 = client rereads data file
                     string initAns = new TmPacketBuilder(0x81, 0x00, 0x00)
                         .Command(new TmGameCommandBuilder("InitAns")
-                            .Param("Ans", 1).End()
+                            .Param("Ans", dataFileChanged ? 2 : 1).End()
                         ).Build();
                     PolShopMenuChannel.Notice(from, initAns);
                     return;
@@ -124,7 +125,6 @@ namespace Crystal.TetraMaster
                     // Read in options and save to db
                     TmGameCommand optCommand = packet.GetCommand("Opt");
                     optCommand.GetParamId("NN", 0, out ulong playerPolId);
-                    playerPolId = Mg.TmKey(playerPolId);
 
                     optCommand.GetParamNumber("HID", 0, out int hid);
                     optCommand.GetParamNumber("Dm", 0, out int domain);
@@ -132,7 +132,7 @@ namespace Crystal.TetraMaster
                     string charaName = optCommand.GetParamHexStr("CN", 0);
 
                     optCommand.GetParamNumber("Ar", 0, out int cardPlacement);
-                    optCommand.GetParamNumber("Cu", 0, out int unk);
+                    optCommand.GetParamNumber("Cu", 0, out int cursor);
                     optCommand.GetParamNumber("Vi", 0, out int vibration);
                     optCommand.GetParamNumber("Se", 0, out int seVolume);
                     optCommand.GetParamNumber("Bgm", 0, out int bgmVolume);
@@ -144,7 +144,9 @@ namespace Crystal.TetraMaster
                     optCommand.GetParamNumber("CT", 0, out int chatTransparency);
                     optCommand.GetParamNumber("HNSS", 0, out int linkHandleId);
 
-                    bool saveResult = Database.SaveOptions(playerPolId, cardPlacement, vibration, seVolume, bgmVolume, acceptTradeRequests, rankingNameHidden, autoMemberDisplay, autoChatDisplay, numChatLines, chatTransparency, linkHandleId);
+                    bool saveResult = Database.SaveOptions(playerPolId, cardPlacement, cursor, vibration, seVolume, bgmVolume, acceptTradeRequests, rankingNameHidden, autoMemberDisplay, autoChatDisplay, numChatLines, chatTransparency, linkHandleId);
+                    if (saveResult)
+                        GameDataFile.Rebuild(playerPolId);
 
                     // Response
                     int responseCode;
@@ -165,7 +167,6 @@ namespace Crystal.TetraMaster
                     // Read in options and save to db
                     TmGameCommand optCommand = packet.GetCommand("ShReq");
                     optCommand.GetParamId("NN", 0, out ulong playerPolId);
-                    playerPolId = Mg.TmKey(playerPolId);
 
                     optCommand.GetParamNumber("HID", 0, out int hid);
                     optCommand.GetParamNumber("Dm", 0, out int domain);
@@ -278,29 +279,6 @@ namespace Crystal.TetraMaster
 
                 //B2002702@Dead=/N=?
             }
-        }
-
-        public void LoadAndWriteGameDataFile(ulong polId)
-        {
-            GameDataFile? dataFile = Database.LoadPlayerGameData(polId);
-            if (dataFile != null)
-                WriteGameDataFile(polId, (GameDataFile)dataFile);
-        }
-
-        private void WriteGameDataFile(ulong polId, GameDataFile gamedata)
-        {
-            byte[] outBuff = new byte[GameDataFile.SIZE];
-            Span<byte> gameDataSpan = outBuff.AsSpan();
-            MemoryMarshal.Write(gameDataSpan, ref gamedata);
-
-            PolFile file = PolFileSys.OpenFileDirect(polId, 0, 0, "U/g/TM0DataFile", out object fileLock);
-            lock (fileLock)
-            {
-                var fileStream = file.GetDirectFileStream();
-                fileStream.Write(gameDataSpan);
-                fileStream.Close();
-            }
-            PolFileSys.CloseFile(file);
         }
 
         public void Test()

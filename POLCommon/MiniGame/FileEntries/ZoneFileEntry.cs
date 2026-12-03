@@ -28,10 +28,10 @@ namespace Crystal.Common.MiniGame.PolFileSystem.FileEntries
     [StructLayout(LayoutKind.Explicit, Size = SIZE)]
     public unsafe struct ZoneFileEntry
     {
-        [FieldOffset(0x00)] public ulong NumPlayer;
+        [FieldOffset(0x00)] public uint NumPlayer;
         [FieldOffset(0x04)] public uint NumRooms;
         [FieldOffset(0x08)] public int UnkRequired;
-        [FieldOffset(0x0D)] private fixed byte GameDataBuff[0x1F];
+        [FieldOffset(0x0C)] private fixed byte GameDataBuff[0x20];
         [FieldOffset(0x2C)] private fixed byte IrcHostBuff[0x10];
         [FieldOffset(0x3C)] public uint RoomNum;
 

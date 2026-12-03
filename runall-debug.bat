@@ -1,0 +1,13 @@
+@echo off
+cd .\Build\Debug\POLAuth\
+start POLAuth.exe
+cd ..\..\..\
+cd .\Build\Debug\POLAuth-mg\
+start POLAuth.exe
+cd ..\..\..\
+cd .\Build\Debug\POLProfile\
+start POLProfile.exe
+cd ..\..\..\
+cd .\Build\Debug\POLPatch\
+start POLPatch.exe
+cd ..\..\..\

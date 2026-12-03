@@ -24,14 +24,16 @@ namespace Crystal.TetraMaster.Tables
     public class TablePlayer
     {
         public readonly ulong Id;
+        public readonly uint GameId;
         public readonly string Name;
         public uint AverageRank;
         public uint Money;
         public uint VsRating;
 
-        public TablePlayer(ulong id, string name, uint averageRank, uint money, uint vsRating)
+        public TablePlayer(ulong id, uint gameId, string name, uint averageRank, uint money, uint vsRating)
         {
             Id = id;
+            GameId = gameId;
             Name = name;
             AverageRank = averageRank;
             Money = money;

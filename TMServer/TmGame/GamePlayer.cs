@@ -25,17 +25,20 @@ namespace Crystal.TetraMaster.TmGame
     public class GamePlayer
     {
         public ulong Id;
+        public uint GameId;
         public int HandleId;
         public string CharaName;
         public string HandleName;
 
         public bool CardSelectDone = false;
+        public bool Quit = false;
 
         public uint Score;
         public GameCard[] CurrentHand = new GameCard[5];
 
-        public GamePlayer(ulong id, int handleId, string charaName, string handleName) { 
+        public GamePlayer(ulong id, uint gameId, int handleId, string charaName, string handleName) {
             Id = id;
+            GameId = gameId;
             HandleId = handleId;
             CharaName = charaName;
             HandleName = handleName;

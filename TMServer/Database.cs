@@ -19,23 +19,26 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-using System;
-using MySqlConnector;
-using System.Collections.Generic;
-using Crystal.TetraMaster.Models;
-using System.Data;
-using Crystal.TetraMaster.Tables;
 using Crystal.Common.MiniGame;
+using Crystal.TetraMaster.Models;
+using Crystal.TetraMaster.Tables;
+using MySqlConnector;
+using Org.BouncyCastle.Bcpg;
+using System;
+using System.Collections.Generic;
+using System.Data;
+using static Crystal.TetraMaster.Packets.TmPacket;
+using static System.Net.Mime.MediaTypeNames;
 
 namespace Crystal.TetraMaster
 {
     class Database
     {
-        const string HOST = "127.0.0.1";
-        const string PORT = "3306";
-        const string DB_NAME = "tetra_master";
-        const string USERNAME = "root";
-        const string PASSWORD = "";
+        public static string HOST = "127.0.0.1";
+        public static string PORT = "3306";
+        public static string DB_NAME = "tetra_master";
+        public static string USERNAME = "root";
+        public static string PASSWORD = "";
         
         public static GameDataFile? LoadPlayerGameData(ulong polId)
         {
@@ -53,8 +56,8 @@ namespace Crystal.TetraMaster
                         LEFT JOIN characters_data ON characters.polId = characters_data.polId
                         LEFT JOIN characters_data_cards ON characters.polId = characters_data_cards.polId
                         LEFT JOIN characters_options ON characters.polId = characters_options.polId
-                        LEFT JOIN characters_options_rule_settings ON characters.gameId = characters_options_rule_settings.gameId
-                        LEFT JOIN characters_options_table_settings ON characters.gameId = characters_options_table_settings.gameId
+                        LEFT JOIN characters_options_rule_settings ON characters.polId = characters_options_rule_settings.polId
+                        LEFT JOIN characters_options_table_settings ON characters.polId = characters_options_table_settings.polId
                         WHERE characters.polId = @polId";
                     cmd = new MySqlCommand(query, conn);
                     cmd.Parameters.AddWithValue("@polId", polId);
@@ -66,7 +69,7 @@ namespace Crystal.TetraMaster
                         {
                             FileVersion = GameDataFile.FileVersion,
                             GameId = reader.GetUInt32("gameId"),
-                            PolId = Mg.TmKey(polId),
+                            PolId = Mg.CryptPolId(polId),
                             CharaName = reader.GetString("characterName"),
                             HandleId = reader.GetUInt64("linkedHandleId")
                         };
@@ -94,11 +97,12 @@ namespace Crystal.TetraMaster
                         GameDataOptionsSection options = new()
                         {
                             OptCardPlacement = reader.GetByte("cardPlacement"),
+                            OptCursor = reader.GetByte("cu"),
+                            OptHideRankingName = reader.GetByte("hideRankingName"),
                             OptVibration = reader.GetByte("vibrationEnabled"),
                             OptSeVolume = reader.GetByte("seVolume"),
                             OptBgmVolume = reader.GetByte("bgmVolume"),
                             OptTradeAccRequire = reader.GetByte("acceptTradeRequests"),
-                            OptDisplayRankings = reader.GetByte("hideRankingName"),
                             OptAutoMemberDisplay = reader.GetByte("autoDisplayMembers"),
                             OptAutoChatDisplay = reader.GetByte("autoDisplayChat"),
                             OptChatWindowSize = reader.GetByte("chatWindowSize"),
@@ -114,11 +118,11 @@ namespace Crystal.TetraMaster
                             TetRuleTimeLimit = reader.GetByte("timeLimit"),
 
                             TabObserveType = reader.GetByte("observeType"),
-                            TabCardLevelUpper = reader.GetUInt32("doubleUp"),
-                            TabCardLevelLower = reader.GetUInt32("specialTile"),
-                            TabAUpper = reader.GetUInt32("chanceBlock"),
-                            TabALower = reader.GetByte("rotatingBlock"),
-                            TabComment = reader.GetUInt32("doubleWager"),
+                            TabCardLevelUpper = reader.GetUInt32("cardLevelUpper"),
+                            TabCardLevelLower = reader.GetUInt32("cardLevelLower"),
+                            TabAUpper = reader.GetUInt32("aUpper"),
+                            TabALower = reader.GetByte("aLower"),
+                            TabComment = reader.GetUInt32("commentId"),
                             TabHasPassword = reader.GetByte("hasPassword"),
                             TabPassword = reader.GetString("tablePassword"),
 
@@ -179,20 +183,28 @@ namespace Crystal.TetraMaster
             return result;
         }
 
-        public static void UpdateInitData(ulong polId, int language, int guild)
+        // TODO: newest lastUpdated across player tables, in UTC
+        public static DateTime GetPlayerLastUpdated(ulong polId)
         {
-            string query;
-            MySqlCommand cmd;
+            return DateTime.UtcNow;
+        }
 
+        // Inserts if missing; keeps the stored guild when GLD is 0
+        public static void UpdateInitData(ulong polId, uint gameId, string characterName, int language, int guild)
+        {
             using MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", HOST, PORT, DB_NAME, USERNAME, PASSWORD));
             try
             {
                 conn.Open();
-                query = "UPDATE characters SET language = @lang, guild = IF(@newGld != 0, @newGld, guild) WHERE polId = @polId";
-                cmd = new MySqlCommand(query, conn);
+                MySqlCommand cmd = new(@"
+                    INSERT INTO characters (polId, gameId, characterName, language, guild)
+                    VALUES (@polId, @gameId, @name, @lang, @guild)
+                    ON DUPLICATE KEY UPDATE gameId = VALUES(gameId), characterName = VALUES(characterName), language = VALUES(language), guild = IF(VALUES(guild) != 0, VALUES(guild), guild)", conn);
                 cmd.Parameters.AddWithValue("@polId", polId);
-                cmd.Parameters.AddWithValue("@lang", language);
-                cmd.Parameters.AddWithValue("@newGld", guild);
+                cmd.Parameters.AddWithValue("@gameId", gameId);
+                cmd.Parameters.AddWithValue("@name", characterName ?? "");
+                cmd.Parameters.AddWithValue("@lang", (byte)Math.Clamp(language, 0, 255));
+                cmd.Parameters.AddWithValue("@guild", (byte)Math.Clamp(guild, 0, 255));
                 cmd.ExecuteNonQuery();
             }
             catch (MySqlException e)
@@ -203,11 +215,6 @@ namespace Crystal.TetraMaster
             {
                 conn.Dispose();
             }
-        }
-
-        public static void SetOptions(ulong polId)
-        {
-
         }
 
         public static void SetDeckName(ulong polid, uint index, string name)
@@ -307,7 +314,7 @@ namespace Crystal.TetraMaster
             return roomList;
         }
 
-        public static bool SaveOptions(ulong playerPolId, int cardPlacement, int vibration, int seVolume, int bgmVolume, int acceptTradeRequests, int rankingNameHidden, int autoMemberDisplay, int autoChatDisplay, int numChatLines, int chatTransparency, int linkHandleId)
+        public static bool SaveOptions(ulong playerPolId, int cardPlacement, int cursor, int vibration, int seVolume, int bgmVolume, int acceptTradeRequests, int rankingNameHidden, int autoMemberDisplay, int autoChatDisplay, int numChatLines, int chatTransparency, int linkHandleId)
         {
             string query;
             MySqlCommand cmd;
@@ -319,6 +326,7 @@ namespace Crystal.TetraMaster
                 query = @"
                     UPDATE characters_options SET 
                         cardPlacement = @Ar,
+                        cu = @Cu,
                         vibrationEnabled = @Vi,
                         seVolume = @Se,
                         bgmVolume = @Bgm,
@@ -334,6 +342,7 @@ namespace Crystal.TetraMaster
                 cmd = new MySqlCommand(query, conn);
                 cmd.Parameters.AddWithValue("@polId", playerPolId);
                 cmd.Parameters.AddWithValue("@Ar", cardPlacement);
+                cmd.Parameters.AddWithValue("@Cu", cursor);
                 cmd.Parameters.AddWithValue("@Vi", vibration);
                 cmd.Parameters.AddWithValue("@Se", seVolume);
                 cmd.Parameters.AddWithValue("@Bgm", bgmVolume);
@@ -346,6 +355,98 @@ namespace Crystal.TetraMaster
                 cmd.Parameters.AddWithValue("@HNSS", linkHandleId);
                 cmd.ExecuteNonQuery();
 
+                return true;
+            }
+            catch (MySqlException e)
+            {
+                Program.Log.Error(e.ToString());
+            }
+            finally
+            {
+                conn.Dispose();
+            }
+            return false;
+        }
+
+        public static bool SaveRuleSettings(ulong playerPolId, uint wager, bool doubleUp, bool specialTile, bool chanceBlock, bool rotatingBlock, byte quitType, byte timerId)
+        {
+            string query;
+            MySqlCommand cmd;
+
+            using MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", HOST, PORT, DB_NAME, USERNAME, PASSWORD));
+            try
+            {
+                conn.Open();
+                query = @"
+                    INSERT INTO characters_options_rule_settings
+                        (polId, wager, doubleUp, specialTile, chanceBlock, rotatingBlock, quitMode, timeLimit)
+                    VALUES
+                        (@polId, @bm, @du, @st, @cb, @ca, @gs, @tl)
+                    ON DUPLICATE KEY UPDATE
+                        wager = @bm,
+                        doubleUp = @du,
+                        specialTile = @st,
+                        chanceBlock = @cb,
+                        rotatingBlock = @ca,
+                        quitMode = @gs,
+                        timeLimit = @tl";
+                cmd = new MySqlCommand(query, conn);
+                cmd.Parameters.AddWithValue("@polId", playerPolId);
+                cmd.Parameters.AddWithValue("@bm", wager);
+                cmd.Parameters.AddWithValue("@du", doubleUp);
+                cmd.Parameters.AddWithValue("@st", specialTile);
+                cmd.Parameters.AddWithValue("@cb", chanceBlock);
+                cmd.Parameters.AddWithValue("@ca", rotatingBlock);
+                cmd.Parameters.AddWithValue("@gs", quitType);
+                cmd.Parameters.AddWithValue("@tl", timerId);
+                cmd.ExecuteNonQuery();
+                return true;
+            }
+            catch (MySqlException e)
+            {
+                Program.Log.Error(e.ToString());
+            }
+            finally
+            {
+                conn.Dispose();
+            }
+            return false;
+        }
+
+        public static bool SaveTableSettings(ulong playerPolId, byte observeMode, uint cardLevelLower, uint cardLevelUpper, uint unkLower, uint unkUpper, byte commentId, byte pwdEnable, string password)
+        {
+            string query;
+            MySqlCommand cmd;
+
+            using MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", HOST, PORT, DB_NAME, USERNAME, PASSWORD));
+            try
+            {
+                conn.Open();
+                query = @"
+                    INSERT INTO characters_options_table_settings
+                        (polId, observeType, cardLevelLower, cardLevelUpper, aLower, aUpper, commentId, hasPassword, tablePassword)
+                    VALUES
+                        (@polId, @in, @ll, @lu, @al, @au, @co, @pa, @pw)
+                    ON DUPLICATE KEY UPDATE
+                        observeType = @in,
+                        cardLevelLower = @ll,
+                        cardLevelUpper = @lu,
+                        aLower = @al,
+                        aUpper = @au,
+                        commentId = @co,
+                        hasPassword = @pa,
+                        tablePassword = @pw";
+                cmd = new MySqlCommand(query, conn);
+                cmd.Parameters.AddWithValue("@polId", playerPolId);
+                cmd.Parameters.AddWithValue("@in", observeMode);
+                cmd.Parameters.AddWithValue("@ll", cardLevelLower);
+                cmd.Parameters.AddWithValue("@lu", cardLevelUpper);
+                cmd.Parameters.AddWithValue("@al", unkLower);
+                cmd.Parameters.AddWithValue("@au", unkUpper);
+                cmd.Parameters.AddWithValue("@co", commentId);
+                cmd.Parameters.AddWithValue("@pa", pwdEnable);
+                cmd.Parameters.AddWithValue("@pw", password ?? "");
+                cmd.ExecuteNonQuery();
                 return true;
             }
             catch (MySqlException e)

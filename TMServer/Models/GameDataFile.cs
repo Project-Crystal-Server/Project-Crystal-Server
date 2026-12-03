@@ -20,8 +20,11 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 */
 
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Crystal.Common;
+using Crystal.Common.PolFileSystem;
 
 namespace Crystal.TetraMaster.Models
 {
@@ -110,13 +113,13 @@ namespace Crystal.TetraMaster.Models
     [StructLayout(LayoutKind.Sequential, Size = SIZE)]
     public unsafe struct GameDataOptionsSection
     {
-        public byte OptCardPlacement;
-        public byte OptUnknown1;
-        public byte OptVibration;
-        public byte OptSeVolume;
-        public byte OptBgmVolume;
-        public byte OptTradeAccRequire;
-        public byte OptDisplayRankings;
+        public byte OptCardPlacement;   // Ar
+        public byte OptCursor;          // Cu
+        public byte OptVibration;       // Vi
+        public byte OptSeVolume;        // Se
+        public byte OptBgmVolume;       // Bgm
+        public byte OptTradeAccRequire; // Per
+        public byte OptHideRankingName; // Ran
         public byte OptUnknown2;
 
         public uint TetRuleWager;
@@ -247,6 +250,41 @@ namespace Crystal.TetraMaster.Models
 
         public const int SIZE = 0x3028;
         public const uint FileVersion = 0x300;
+        public const string PATH = "U/g/TM0DataFile";
+
+        // Ret true if file was rewritten
+        public static bool Rebuild(ulong polId)
+        {
+            DateTime dbStamp = Database.GetPlayerLastUpdated(polId);
+            string path = PolFileSys.GetFilePath(polId, PATH);
+
+            if (File.Exists(path) && File.GetLastWriteTimeUtc(path) == dbStamp)
+                return false;
+
+            GameDataFile? gameData = Database.LoadPlayerGameData(polId);
+            if (gameData == null)
+                return false;
+
+            gameData.Value.WriteToFile(polId);
+            File.SetLastWriteTimeUtc(path, dbStamp);
+            return true;
+        }
+
+        public readonly void WriteToFile(ulong polId)
+        {
+            byte[] outBuff = new byte[SIZE];
+            MemoryMarshal.Write(outBuff.AsSpan(), in this);
+
+            SqCrypto.PolIdToPolProData(polId, out ushort volume, out byte domain);
+            PolFile file = PolFileSys.OpenFileDirect(polId, volume, domain, PATH, out object fileLock);
+            lock (fileLock)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(file.FilePath));
+                using FileStream fileStream = file.GetDirectFileStream();
+                fileStream.Write(outBuff);
+            }
+            PolFileSys.CloseFile(file);
+        }
 
         public byte[] CardData
         {

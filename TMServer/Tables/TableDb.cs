@@ -28,18 +28,12 @@ namespace Crystal.TetraMaster.Tables
 {
     class TableDb
     {
-        const string HOST = "127.0.0.1";
-        const string PORT = "3306";
-        const string DB_NAME = "tetra_master";
-        const string USERNAME = "root";
-        const string PASSWORD = "";
-        
         public static TablePlayer LoadTablePlayer(ulong polId)
         {
             MySqlCommand cmd;
             TablePlayer result = null;
 
-            using (MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", HOST, PORT, DB_NAME, USERNAME, PASSWORD)))
+            using (MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", Database.HOST, Database.PORT, Database.DB_NAME, Database.USERNAME, Database.PASSWORD)))
             {
                 try
                 {
@@ -54,12 +48,13 @@ namespace Crystal.TetraMaster.Tables
                     using MySqlDataReader reader = cmd.ExecuteReader();
                     while (reader.Read())
                     {
-                        ulong charaId = Mg.TmKey(reader.GetUInt64("polId"));
+                        ulong charaId = reader.GetUInt64("polId");
+                        uint gameId = reader.GetUInt32("gameId");
                         string charaName = reader.GetString("characterName");
                         uint avgRank = reader.GetUInt32("avgRank");
                         uint money = reader.GetUInt32("money");
                         uint vsRating = reader.GetUInt32("vsRating");
-                        result = new TablePlayer(charaId, charaName, avgRank, money, vsRating);
+                        result = new TablePlayer(charaId, gameId, charaName, avgRank, money, vsRating);
                     }
                 }
                 catch (MySqlException e)
@@ -80,7 +75,7 @@ namespace Crystal.TetraMaster.Tables
             string query;
             MySqlCommand cmd;
 
-            using MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", HOST, PORT, DB_NAME, USERNAME, PASSWORD));
+            using MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", Database.HOST, Database.PORT, Database.DB_NAME, Database.USERNAME, Database.PASSWORD));
             try
             {
                 conn.Open();

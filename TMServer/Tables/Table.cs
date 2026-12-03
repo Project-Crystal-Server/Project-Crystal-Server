@@ -25,6 +25,7 @@ using static Crystal.TetraMaster.Packets.TmPacket;
 using Crystal.TetraMaster.TmGame;
 using Crystal.Common.MiniGame;
 using Crystal.Common.MiniGame.Packets;
+using Crystal.Common.PolClient;
 
 namespace Crystal.TetraMaster.Tables
 {
@@ -57,19 +58,16 @@ namespace Crystal.TetraMaster.Tables
 
         public ulong CreateTableId(ulong roomId, uint tableNumber)
         {
-            ulong roomIdDecrypted = Mg.TmKey(roomId);
-            char[] polIdData = SqCrypto.PolIdToPolProData(roomIdDecrypted).ToCharArray();
+            char[] polIdData = SqCrypto.PolIdToPolProData(roomId).ToCharArray();
             char[] hex = (tableNumber + 1).ToString("X2").ToCharArray();
             polIdData[6] = hex[0];
             polIdData[7] = hex[1];
-            ulong tableId = SqCrypto.PolProDataToPolId(new(polIdData), 0, 0);
-            return Mg.TmKey(tableId);
+            return SqCrypto.PolProDataToPolId(new(polIdData), 0, 0);
         }
 
         public string CreateIrcChannel(ulong tableId)
         {
-            ulong tableIdDecrypted = Mg.TmKey(tableId);
-            string strPolData = SqCrypto.PolIdToPolProData(tableIdDecrypted);
+            string strPolData = SqCrypto.PolIdToPolProData(tableId);
             return $"#TABLE{strPolData.Substring(2)}";
         }
 
@@ -90,7 +88,7 @@ namespace Crystal.TetraMaster.Tables
 
             ForcedRules = rules;
 
-            ParentRoomIrcId = SqCrypto.PolIdToPolProData(Mg.TmKey(roomId));
+            ParentRoomIrcId = SqCrypto.PolIdToPolProData(roomId);
 
             Utils.ClrASCII(StaticAsciiData);
             ResetTable();
@@ -112,6 +110,12 @@ namespace Crystal.TetraMaster.Tables
             Restrictions = new(1, 1, 999, 1, 100, 1, 0, null);
         }
 
+        public void EndGame(Game game)
+        {
+            if (CurrentGame == game)
+                CurrentGame = null;
+        }
+
         private void OnReceiveMsg(string from, string data)
         {
             MgPacket mgPacket = MgPacket.Parse(data);
@@ -123,8 +127,7 @@ namespace Crystal.TetraMaster.Tables
             if (mgPacket.Type == PacketType.Game)
             {
                 TmPacket packet = new(mgPacket.GetGamePacketData());
-                ulong tableIdDecrypted = Mg.TmKey(Id);
-                string strPolData = SqCrypto.PolIdToPolProData(tableIdDecrypted);
+                string strPolData = SqCrypto.PolIdToPolProData(Id);
                 Program.Log.Info($"Table {strPolData} got msg: {data}");
                     
                 //Game Opcodes
@@ -145,7 +148,6 @@ namespace Crystal.TetraMaster.Tables
                     // Grab User
                     TmGameCommand init = packet.GetCommand("GameEN");
                     init.GetParamId("NN", 0, out ulong playerPolId);
-                    playerPolId = Mg.TmKey(playerPolId);
                     init.GetParamNumber("HID", 0, out int hid);
                     init.GetParamNumber("Dm", 0, out int domain);
                     init.GetParamNumber("Vol", 0, out int volume);
@@ -184,7 +186,6 @@ namespace Crystal.TetraMaster.Tables
                     // Grab User
                     TmGameCommand init = packet.GetCommand("GameENC");
                     init.GetParamId("NN", 0, out ulong playerPolId);
-                    playerPolId = Mg.TmKey(playerPolId);
                     init.GetParamNumber("HID", 0, out int hid);
                     init.GetParamNumber("Dm", 0, out int domain);
                     init.GetParamNumber("Vol", 0, out int volume);
@@ -204,7 +205,7 @@ namespace Crystal.TetraMaster.Tables
                     {
                         if (CurrentGame != null)
                             return;
-                        CurrentGame = new Game(this, true, NumMembers);
+                        CurrentGame = new Game(this, true, NumMembers, Rules);
                     }
 
                     // Response
@@ -231,11 +232,11 @@ namespace Crystal.TetraMaster.Tables
                 {
                     if (CurrentGame != null)
                         return;
-                    CurrentGame = new Game(this, false, NumMembers);
+                    CurrentGame = new Game(this, false, NumMembers, Rules);
 
                     for (int i = 1; i < NumMembers; i++)
                     {
-                        var target = SqCrypto.PolIdToPolProData(Mg.TmKey(Members[i].Id));
+                        var target = SqCrypto.PolIdToPolProData(Members[i].Id);
                         var startGameMsg = new TmPacketBuilder(0x41, 0x07, 0x00).Build();
                         TableLobbyChannel.Notice(target, startGameMsg);
                     }
@@ -262,7 +263,14 @@ namespace Crystal.TetraMaster.Tables
                     string charaName = reqPacket.GetParamHexStr("CN", 0);
                     string handleName = reqPacket.GetParamHexStr("HN", 0);
 
-                    int result = CurrentGame.AddPlayer(playerId, domain, volume, handleId, charaName, handleName);
+                    uint gameId = 0;
+                    for (int i = 0; i < NumMembers; i++)
+                    {
+                        if (Members[i].Id == playerId)
+                            gameId = Members[i].GameId;
+                    }
+
+                    int result = CurrentGame.AddPlayer(playerId, gameId, domain, volume, handleId, charaName, handleName);
 
                     // Response codes
                     int answer = 1;
@@ -305,7 +313,7 @@ namespace Crystal.TetraMaster.Tables
                     TableLobbyChannel.Notice(from, resultMsg);
                 }
                 // Table set rules and restrictions
-                else if (packet.HasCommand("Tet") && packet.HasCommand("Tab"))
+                else if (!packet.HasCommand("Save") && packet.HasCommand("Tet") && packet.HasCommand("Tab"))
                 {
                     // Rules
                     TmGameCommand tet = packet.GetCommand("Tet");
@@ -332,8 +340,47 @@ namespace Crystal.TetraMaster.Tables
                         password = tab.GetParamHexStr("pw", 0);
                      Restrictions = new((byte)observeMode, (uint)cardLevelLower, (uint)cardLevelUpper, (uint)unkLower, (uint)unkUpper, (byte)commentId, (byte)pwdEnable, password);
 
+                    // Setup done
+                    if (State == 0 && NumMembers > 0)
+                        State = 1;
+
                     SendRulesAndRestrictions(from);
                     UpdateTable();
+                }
+                // Table save settings
+                else if (packet.HasCommand("Save"))
+                {
+                    TmGameCommand saveCmd = packet.GetCommand("Save");
+                    saveCmd.GetParamNumber("Game", 0, out int onRuleSettings);
+                    saveCmd.GetParamNumber("Tbl", 0, out int onTableSettings);
+                    if (packet.HasCommand("Tet"))
+                    {
+                        TmGameCommand tet = packet.GetCommand("Tet");
+                        tet.GetParamNumber("bm", 0, out int wager);
+                        tet.GetParamNumber("du", 0, out int doubleUp);
+                        tet.GetParamNumber("st", 0, out int specialTile);
+                        tet.GetParamNumber("cb", 0, out int chanceBlock);
+                        tet.GetParamNumber("ca", 0, out int rotatingBlock);
+                        tet.GetParamNumber("gs", 0, out int quitType);
+                        tet.GetParamNumber("tl", 0, out int timerId);
+                        Database.SaveRuleSettings(SqCrypto.PolProDataToPolId(from, 0, 0), (uint)wager, doubleUp == 1, specialTile == 1, chanceBlock == 1, rotatingBlock == 1, (byte)quitType, (byte)timerId);
+                    }
+
+                    if (packet.HasCommand("Tab"))
+                    {
+                        TmGameCommand tab = packet.GetCommand("Tab");
+                        tab.GetParamNumber("in", 0, out int observeMode);
+                        tab.GetParamNumber("lu", 0, out int cardLevelUpper);
+                        tab.GetParamNumber("ll", 0, out int cardLevelLower);
+                        tab.GetParamNumber("au", 0, out int unkUpper);
+                        tab.GetParamNumber("al", 0, out int unkLower);
+                        tab.GetParamNumber("co", 0, out int commentId);
+                        tab.GetParamNumber("pa", 0, out int pwdEnable);
+                        string password = null;
+                        if (pwdEnable == 1)
+                            password = tab.GetParamHexStr("pw", 0);
+                        Database.SaveTableSettings(SqCrypto.PolProDataToPolId(from, 0, 0), (byte)observeMode, (uint)cardLevelLower, (uint)cardLevelUpper, (uint)unkLower, (uint)unkUpper, (byte)commentId, (byte)pwdEnable, password);
+                    }
                 }
                 // Table member list request
                 else if (packet.HasCommand("GameM"))
@@ -363,23 +410,48 @@ namespace Crystal.TetraMaster.Tables
 
                     if (!isKicked)
                     {
-                        ulong requestingPlayerId = Mg.TmKey(SqCrypto.PolProDataToPolId(from, 0, 0));
+                        ulong requestingPlayerId = SqCrypto.PolProDataToPolId(from, 0, 0);
                         quitAnswer = RemovePlayer(requestingPlayerId);
                     }
                     else
                     {
                         string targetCharName = null;
                         for (int i = 1; i < NumMembers; i++)
-                            targetCharName = Members[i]?.Name;
-                        SendKickMessageToTable(kickedPlayer, Members[0].Name, targetCharName);
-                        quitAnswer = RemovePlayer(kickedPlayer);
+                        {
+                            if (Members[i]?.Id == kickedPlayer)
+                                targetCharName = Members[i].Name;
+                        }
+                        if (targetCharName != null)
+                        {
+                            SendKickMessageToTable(kickedPlayer, Members[0].Name, targetCharName);
+                            quitAnswer = RemovePlayer(kickedPlayer);
+                        }
+                        else
+                            quitAnswer = -1;
                     }
+
+                    // Not at table
+                    if (quitAnswer < 0)
+                        quitAnswer = -32873;
 
                     // Response
                     UpdateTable();
                     string response = new TmPacketBuilder(0x41, 0x06, 0x00)
                         .Command(new TmGameCommandBuilder("GameQA")
                             .Param("QT", quitAnswer).End()
+                        ).Build();
+                    TableLobbyChannel.Notice(from, response);
+                }
+                // Table exit from game screen
+                else if (packet.HasCommand("GameExit"))
+                {
+                    RemovePlayer(SqCrypto.PolProDataToPolId(from, 0, 0));
+                    UpdateTable();
+
+                    // Always succeed
+                    string response = new TmPacketBuilder(0x41, 0x0E, 0x00)
+                        .Command(new TmGameCommandBuilder("GameEA")
+                            .Param("Exit", 1).End()
                         ).Build();
                     TableLobbyChannel.Notice(from, response);
                 }
@@ -395,10 +467,6 @@ namespace Crystal.TetraMaster.Tables
 
         private void UpdateTable()
         {
-            // Setting Up -> Standing By
-            if (State == 0 && Rules != null && Restrictions != null)
-                State = 1;
-
             // Check master
             lock (Members)
             {
@@ -414,17 +482,16 @@ namespace Crystal.TetraMaster.Tables
 
             UpdateStaticASCII();
             SendMemberListToTable();
-            if (TableLobbyChannel.IsReady())
+            if (TableLobbyChannel.IsCryptoReady())
                 SendUpdateMsgToRoom();
         }
 
         private void UpdateStaticASCII()
         {
             Utils.SetASCIINum(StaticAsciiData, Number, 0, 4);
-            Utils.SetASCIINum(StaticAsciiData, IsReady() ? 1UL : 0UL, 4, 1);
-            Utils.SetASCIINum(StaticAsciiData, NumMembers, 5, 1);
+            Utils.SetASCIINum(StaticAsciiData, NumMembers, 4, 2);
             Utils.SetASCIIStr(StaticAsciiData, Restrictions?.Password ?? "********", 6, 0x9);
-            Utils.SetASCIINum(StaticAsciiData, MasterPolId, 0xE, 0x10);
+            Utils.SetASCIINum(StaticAsciiData, Mg.CryptPolId(MasterPolId), 0xE, 0x10);
             Utils.SetASCIINum(StaticAsciiData, Rules?.Wager ?? 0, 0x1E, 0x4);
             Utils.SetASCIINum(StaticAsciiData, Rules?.GetBitfield() ?? 0, 0x22, 0x2);
             Utils.SetASCIINum(StaticAsciiData, Rules?.QuitMode ?? 0, 0x24, 0x1);
@@ -434,16 +501,11 @@ namespace Crystal.TetraMaster.Tables
             Utils.SetASCIINum(StaticAsciiData, Restrictions?.CardPowerMin ?? 0, 0x2C, 0x5);
         }
 
-        private bool IsReady()
-        {
-            return NumMembers > 1 && MasterPolId != 0;
-        }
-
         public void SendMemberListToTable()
         {
             for (int i = 0; i < NumMembers; i++)
             {
-                string target = SqCrypto.PolIdToPolProData(Mg.TmKey(Members[i].Id));
+                string target = SqCrypto.PolIdToPolProData(Members[i].Id);
                 SendMemberList(target);
             }
         }
@@ -469,7 +531,7 @@ namespace Crystal.TetraMaster.Tables
         {
             for (int i = 0; i < NumMembers; i++)
             {
-                string target = SqCrypto.PolIdToPolProData(Mg.TmKey(Members[i].Id));
+                string target = SqCrypto.PolIdToPolProData(Members[i].Id);
                 string kickMsg = new TmPacketBuilder(0x41, 0x0C, 0x00)
                             .Command(new TmGameCommandBuilder("GameKick")
                                 .Param("Kick", kickedId)
@@ -483,7 +545,7 @@ namespace Crystal.TetraMaster.Tables
 
         private void SendGameOwnerToNewMaster(string oldMaster)
         {
-            string target = SqCrypto.PolIdToPolProData(Mg.TmKey(Members[0].Id));
+            string target = SqCrypto.PolIdToPolProData(Members[0].Id);
             string gameOwnerMsg = new TmPacketBuilder(0x1A, 0x00, 0x00)
                         .Command(new TmGameCommandBuilder("GameOwner")
                             .Param("NN", Members[0].Id)
@@ -496,7 +558,7 @@ namespace Crystal.TetraMaster.Tables
 
         public void Test()
         {
-            string target = SqCrypto.PolIdToPolProData(Mg.TmKey(Members[1].Id));
+            string target = SqCrypto.PolIdToPolProData(Members[1].Id);
             string testMsg = new TmPacketBuilder(0x41, 0x07, 0x00).Build();
             //string testMsg = new TmPacketBuilder(0x2b, 0x00, 0x00).Build();
             TableLobbyChannel.Notice(target, testMsg);
@@ -505,14 +567,13 @@ namespace Crystal.TetraMaster.Tables
         private TmGameCommand GetTetCommand()
         {
             return new TmGameCommandBuilder("Tet")
-                            .Param("in", Restrictions.ObserveMode)
-                            .Param("lu", Restrictions.CardPowerMax)
-                            .Param("ll", Restrictions.CardPowerMin)
-                            .Param("au", Restrictions.UnkMax)
-                            .Param("al", Restrictions.UnkMin)
-                            .Param("co", Restrictions.CommentId)
-                            .Param("pa", Restrictions.HasPassword)
-                            .Param("pw", Restrictions.Password)
+                            .Param("bm", Rules.Wager)
+                            .Param("du", Rules.DoubleUp ? 1 : 0)
+                            .Param("st", Rules.SpecialTile ? 1 : 0)
+                            .Param("cb", Rules.ChanceBlock ? 1 : 0)
+                            .Param("ca", Rules.RotatingBlock ? 1 : 0)
+                            .Param("gs", (int)Rules.QuitMode)
+                            .Param("tl", (int)Rules.TimerId)
                             .End();
         }
 
@@ -526,7 +587,7 @@ namespace Crystal.TetraMaster.Tables
                             .Param("al", Restrictions.UnkMin)
                             .Param("co", Restrictions.CommentId)
                             .Param("pa", Restrictions.HasPassword)
-                            .Param("pw", Restrictions.Password)
+                            .ParamHexStr("pw", Restrictions.Password ?? "")
                             .End();
         }
 
@@ -576,6 +637,10 @@ namespace Crystal.TetraMaster.Tables
                 // Weird case?
                 if (NumMembers == 0 && State != 0)
                     return -32872;
+
+                // Setting up
+                if (NumMembers > 0 && State == 0)
+                    return -32871;
 
                 // Player Null Check
                 if (player == null)
@@ -629,6 +694,9 @@ namespace Crystal.TetraMaster.Tables
                         Members[i] = null;
                     }
                 }
+
+                if (!deleted)
+                    return -1;
                 NumMembers--;
 
                 if (oldMaster != null && NumMembers > 0)
@@ -640,8 +708,8 @@ namespace Crystal.TetraMaster.Tables
 
         private void SendUpdateMsgToRoom()
         {
-            //string updateMsg = new MgPacketBuilder(MgPacket.PacketType.Lobby).AddTableDataCommand(this).Build();
-            //TableLobbyChannel.Notice(ParentRoomIrcId, updateMsg);
+            string updateMsg = new MgPacketBuilder(PacketType.Lobby).AddTable(GetMgTable()).Build();
+            TableLobbyChannel.Notice(ParentRoomIrcId, updateMsg);
         }
 
         public MgTable GetMgTable()
