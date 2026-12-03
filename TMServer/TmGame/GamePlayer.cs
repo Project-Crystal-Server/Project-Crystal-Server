@@ -31,6 +31,7 @@ namespace Crystal.TetraMaster.TmGame
         public string HandleName;
 
         public bool CardSelectDone = false;
+        public bool Quit = false;
 
         public uint Score;
         public GameCard[] CurrentHand = new GameCard[5];

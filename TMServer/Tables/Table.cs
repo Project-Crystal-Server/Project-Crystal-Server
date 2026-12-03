@@ -110,6 +110,12 @@ namespace Crystal.TetraMaster.Tables
             Restrictions = new(1, 1, 999, 1, 100, 1, 0, null);
         }
 
+        public void EndGame(Game game)
+        {
+            if (CurrentGame == game)
+                CurrentGame = null;
+        }
+
         private void OnReceiveMsg(string from, string data)
         {
             MgPacket mgPacket = MgPacket.Parse(data);

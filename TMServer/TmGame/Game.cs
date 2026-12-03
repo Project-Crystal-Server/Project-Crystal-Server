@@ -54,6 +54,7 @@ namespace Crystal.TetraMaster.TmGame
         }
 
         private readonly Thread GameThread;
+        private volatile bool Running = true;
 
         // Game Info
         Table ParentTable;
@@ -91,7 +92,7 @@ namespace Crystal.TetraMaster.TmGame
 
         private void GameLoop()
         {
-            while (GameThread.IsAlive) { 
+            while (Running) {
                 switch (GameState)
                 {
                     case State.InitWaitPlayers:
@@ -110,7 +111,7 @@ namespace Crystal.TetraMaster.TmGame
                         bool ready = true;
                         for (int i = 0; i < CurrentNumPlayers; i++)
                         {
-                            if (!PlayerList[i].CardSelectDone)
+                            if (!PlayerList[i].Quit && !PlayerList[i].CardSelectDone)
                             {
                                 ready = false;
                                 break;
@@ -130,7 +131,7 @@ namespace Crystal.TetraMaster.TmGame
 
         private void ComGameLoop()
         {
-            while (GameThread.IsAlive)
+            while (Running)
             {
                 switch (GameState)
                 {
@@ -259,6 +260,13 @@ namespace Crystal.TetraMaster.TmGame
 
         public void ReceivePacket(string from, TmPacket packet)
         {
+            if (packet.HasCommand("Quit"))
+            {
+                if (PolId2Player.TryGetValue(from, out GamePlayer quitter))
+                    PlayerQuit(quitter);
+                return;
+            }
+
             switch (GameState)
             {
                 case State.InitWaitPlayers:
@@ -273,6 +281,54 @@ namespace Crystal.TetraMaster.TmGame
                     }    
                     break;
             }
+        }
+
+        private void PlayerQuit(GamePlayer player)
+        {
+            int seat;
+            int remaining = 0;
+            lock (this)
+            {
+                if (player.Quit)
+                    return;
+                player.Quit = true;
+
+                seat = Array.IndexOf(PlayerList, player);
+                for (int i = 0; i < CurrentNumPlayers; i++)
+                {
+                    if (!PlayerList[i].Quit)
+                        remaining++;
+                }
+            }
+
+            // Quitter
+            string quitAns = new TmPacketBuilder(0x43, 0x05, 0x00)
+                        .Command(new TmGameCommandBuilder("Quit")
+                        .Param("No", seat)
+                        .End()
+                        ).Build();
+            ParentTable.TableLobbyChannel.Notice(SqCrypto.PolIdToPolProData(player.Id), quitAns);
+
+            // Others
+            string getAway = new TmPacketBuilder(0x43, 0x23, 0x00)
+                        .Command(new TmGameCommandBuilder("GetAway")
+                        .Param("P", seat)
+                        .End()
+                        ).Build();
+            for (int i = 0; i < CurrentNumPlayers; i++)
+            {
+                if (!PlayerList[i].Quit)
+                    ParentTable.TableLobbyChannel.Notice(SqCrypto.PolIdToPolProData(PlayerList[i].Id), getAway);
+            }
+
+            if (remaining < 2)
+                EndGame();
+        }
+
+        private void EndGame()
+        {
+            Running = false;
+            ParentTable.EndGame(this);
         }
 
         private void PlayerSelectedCards(GamePlayer player, TmPacket packet)
