@@ -259,12 +259,12 @@ namespace Crystal.POLProfile
             try
             {
                 FileInfo fi = new(filePath);
-                long fileSize = fi.Length;
-                fileSize = fileSize < request.Length ? fileSize : request.Length;
+                long readSize = Math.Min(Math.Max(0, fi.Length - request.Offset), request.Length);
 
-                byte[] fileData = new byte[fileSize];
+                byte[] fileData = new byte[readSize];
                 using FileStream fileStream = File.Open(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                fileStream.Read(fileData, (int)request.Offset, (int)fileSize);
+                fileStream.Seek(request.Offset, SeekOrigin.Begin);
+                fileStream.ReadExactly(fileData);
                 client.SendAnswer(fileData);
             }
             catch (IOException)

@@ -32,7 +32,7 @@ namespace Crystal.POLProfile.PolDb.Tables
         new("z_countryid", "countryId", Datatype.SHORT16),
         new("z_zoneid", "zoneId", Datatype.SHORT16),
         new("z_name", "name", Datatype.STRINGS, 0x10),
-        ], 0xF8)
+        ], 0x68)
     {
     }
 }

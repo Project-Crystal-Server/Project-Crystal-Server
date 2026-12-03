@@ -21,7 +21,7 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 
 namespace Crystal.POLProfile.PolDb.Tables
 {
-    public class TetraMasterTable() : PolDbTable(2, "poldb_tetramaster", [
+    public class TetraMasterTable() : PolDbTable(2, "poldb_tetra", [
             new("z_phead", "", Datatype.PROFPTR),
             new("z_ctsid", "contentSubId", Datatype.INT32),
             new("z_ctid", "contentId", Datatype.ULONG64),
@@ -29,10 +29,10 @@ namespace Crystal.POLProfile.PolDb.Tables
             new("z_purp", "purpose", Datatype.BINARY),
             new("z_rlang", "lang", Datatype.BINARY),
             new("z_status", "status", Datatype.SHORT16),
-            new("z_contentsno", "contentsNo", Datatype.SHORT16),
-            new("z_polid", "polId", Datatype.CHARACTERS),
+            new("z_contentsno", "contentsNumber", Datatype.SHORT16),
+            new("z_polid", "", Datatype.CHARACTERS, 0x8),
             new("z_attrstr", "averageRank", Datatype.STRINGS, 0x40),
-            new("z_attrsl0", "jobLevel", Datatype.ULONG64),
+            new("z_attrsl0", "", Datatype.ULONG64),
             new("z_attrsl1", "", Datatype.ULONG64),
             new("z_attrflt0", "", Datatype.INT32),
             new("z_attrflt1", "", Datatype.INT32),
@@ -62,7 +62,7 @@ namespace Crystal.POLProfile.PolDb.Tables
             new("z_attrsb5", "", Datatype.SHORT16),
             new("z_attrsb6", "", Datatype.SHORT16),
             new("z_attrsb7", "", Datatype.SHORT16),
-        ], 0xF8)
+        ], 0x100)
     {
     }
 }

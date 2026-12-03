@@ -32,7 +32,7 @@ namespace Crystal.POLProfile.PolDb.Tables
         new("z_class", "class", Datatype.STRINGS, 0x40),
         new("z_level", "level", Datatype.STRINGS, 0x10),
         new("z_rlang", "lang", Datatype.BINARY),
-        ], 0xF8)
+        ], 0x120)
     {
     }
 }

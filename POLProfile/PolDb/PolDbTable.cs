@@ -162,7 +162,7 @@ namespace Crystal.POLProfile.PolDb
                     writer.Write((ulong)PibSize);
                     break;
                 case Datatype.BINARY:
-                    writer.Write((byte)value);
+                    writer.Write(Convert.ToByte(value));
                     break;
                 case Datatype.STRINGS:
                 case Datatype.CHARACTERS:
@@ -172,27 +172,27 @@ namespace Crystal.POLProfile.PolDb
                         break;
                     }
                     byte[] str = Encoding.GetEncoding("shift_jis").GetBytes((string)value);
-                    int written = Math.Min(str.Length, colDef.StringLength - 1);
+                    int written = Math.Min(str.Length, Math.Max(0, colDef.StringLength - 1));
                     writer.Write(str, 0, written);
                     writer.Seek(colDef.StringLength - written, SeekOrigin.Current);
                     break;
                 case Datatype.SHORT16:
-                    writer.Write((short)value);
+                    writer.Write(Convert.ToInt16(value));
                     break;
                 case Datatype.USHORT16:
-                    writer.Write((ushort)value);
+                    writer.Write(Convert.ToUInt16(value));
                     break;
                 case Datatype.INT32:
-                    writer.Write((int)value);
+                    writer.Write(Convert.ToInt32(value));
                     break;
                 case Datatype.UINT32:
-                    writer.Write((uint)value);
+                    writer.Write(Convert.ToUInt32(value));
                     break;
                 case Datatype.LONG64:
-                    writer.Write((long)value);
+                    writer.Write(Convert.ToInt64(value));
                     break;
                 case Datatype.ULONG64:
-                    writer.Write((ulong)value);
+                    writer.Write(Convert.ToUInt64(value));
                     break;
                 default:
                     throw new InvalidOperationException($"Column {colDef.PolBESName} has non-serializable type {colDef.Type}");
