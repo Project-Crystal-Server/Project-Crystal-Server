@@ -14,6 +14,7 @@
 -- Dumping structure for table playonline.poldb_jang
 CREATE TABLE IF NOT EXISTS `poldb_jang` (
   `contentId` bigint(20) unsigned NOT NULL,
+  `contentSubId` mediumint(8) unsigned NOT NULL DEFAULT 0,
   `name` varchar(16) NOT NULL DEFAULT '',
   `purpose` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `lang` tinyint(3) unsigned NOT NULL DEFAULT 0,
