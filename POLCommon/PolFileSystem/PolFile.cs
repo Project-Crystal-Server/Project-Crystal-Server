@@ -250,7 +250,19 @@ namespace Crystal.Common.PolFileSystem
                             file.ReadExactly(idBytes);
                             if (BitConverter.ToUInt64(idBytes) == polId)
                             {
-                                file.Seek(-8, SeekOrigin.Current);
+                                // Keep entries contiguous, move the last entry into this slot
+                                int last = (int)NumEntries - 1;
+                                if (last > i)
+                                {
+                                    byte[] lastEntry = new byte[EntrySize];
+                                    file.Seek(DataOffset + (last * EntrySize), SeekOrigin.Begin);
+                                    file.ReadExactly(lastEntry);
+                                    file.Seek(DataOffset + (i * EntrySize), SeekOrigin.Begin);
+                                    file.Write(lastEntry);
+                                    file.Seek(DataOffset + (last * EntrySize), SeekOrigin.Begin);
+                                }
+                                else
+                                    file.Seek(-8, SeekOrigin.Current);
                                 file.Write(deletedMarker);
                                 if (CountOffset != -1)
                                 {

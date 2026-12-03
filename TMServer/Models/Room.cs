@@ -139,7 +139,10 @@ namespace Crystal.TetraMaster.Models
                 if (lobbyPacket.HasCmd("DE"))
                 {
                     MgPlayer player = lobbyPacket.GetCmd("DE").GetPlayer();
-                    PlayerUpdate(player, true);
+                    MgPlayer existing = Users.Where((e) => e.Id == player.Id).FirstOrDefault();
+                    if (existing != null)
+                        existing.Update(player);
+                    PlayerUpdate(player, existing == null);
 
                     string dsResponse = new MgPacketBuilder(PacketType.Lobby).AddCommand("DS", Id).Build();
                     IrcClient.Notice(from, dsResponse);
@@ -152,8 +155,14 @@ namespace Crystal.TetraMaster.Models
                         lobbyPacket.GetCmd("DR").GetParamNumber(0, out int clientUpdCounter);
                         int numUpdates = UpdCounter - clientUpdCounter;
 
+                        // Client ahead (server restarted), reload the PTL file
+                        if (numUpdates < 0)
+                        {
+                            IrcClient.Notice(from, new MgPacketBuilder(PacketType.Lobby).AddCommand("DO").Build());
+                            return;
+                        }
                         // If client up to date, ignore
-                        if (numUpdates <= 0)
+                        if (numUpdates == 0)
                             return;
                         // If client is too far behind, reload the PTL file
                         else if (numUpdates > 20)
@@ -199,8 +208,9 @@ namespace Crystal.TetraMaster.Models
                     // Find our removed player
                     MgPlayer fromPacket = lobbyPacket.GetCmd("PD").GetPlayer();
                     MgPlayer playerToUpdate = Users.Where((e) => e.Id == fromPacket.Id).FirstOrDefault();
-                    playerToUpdate.Update(fromPacket);
-                    PlayerUpdate(fromPacket, false);
+                    if (playerToUpdate != null)
+                        playerToUpdate.Update(fromPacket);
+                    PlayerUpdate(fromPacket, playerToUpdate == null);
                 }
                 // PTL Update, Table Update - (THIS IS SEND BY THE TABLE SERVER)
                 else if (lobbyPacket.HasCmd("TD"))
@@ -323,8 +333,7 @@ namespace Crystal.TetraMaster.Models
                     UpdQueue.Dequeue();
                 UpdQueue.Enqueue(msg);
                 UpdCounter++;
-                if (UpdCounter >= UpdMaxQueue)
-                    UpdQueueStart++;
+                UpdQueueStart = UpdCounter - UpdQueue.Count;
 
                 lock (PtlLock)
                 { 
@@ -354,8 +363,8 @@ namespace Crystal.TetraMaster.Models
                 NumPlayers = (uint)NumPlayers,
                 NumPlayers2 = 0,
                 NumClosedTables = (uint)NumClosedTables,
-                Domain = 2,
-                Volume = 0,
+                Domain = Domain,
+                Volume = Volume,
                 GameData = StaticAsciiData,
                 IrcChannel = IrcChannel
             };
