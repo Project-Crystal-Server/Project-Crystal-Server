@@ -334,6 +334,10 @@ namespace Crystal.TetraMaster.Tables
                         password = tab.GetParamHexStr("pw", 0);
                      Restrictions = new((byte)observeMode, (uint)cardLevelLower, (uint)cardLevelUpper, (uint)unkLower, (uint)unkUpper, (byte)commentId, (byte)pwdEnable, password);
 
+                    // Setup done
+                    if (State == 0 && NumMembers > 0)
+                        State = 1;
+
                     SendRulesAndRestrictions(from);
                     UpdateTable();
                 }
@@ -444,10 +448,6 @@ namespace Crystal.TetraMaster.Tables
 
         private void UpdateTable()
         {
-            // Setting Up -> Standing By
-            if (State == 0 && Rules != null && Restrictions != null)
-                State = 1;
-
             // Check master
             lock (Members)
             {
@@ -470,8 +470,7 @@ namespace Crystal.TetraMaster.Tables
         private void UpdateStaticASCII()
         {
             Utils.SetASCIINum(StaticAsciiData, Number, 0, 4);
-            Utils.SetASCIINum(StaticAsciiData, IsReady() ? 1UL : 0UL, 4, 1);
-            Utils.SetASCIINum(StaticAsciiData, NumMembers, 5, 1);
+            Utils.SetASCIINum(StaticAsciiData, NumMembers, 4, 2);
             Utils.SetASCIIStr(StaticAsciiData, Restrictions?.Password ?? "********", 6, 0x9);
             Utils.SetASCIINum(StaticAsciiData, Mg.CryptPolId(MasterPolId), 0xE, 0x10);
             Utils.SetASCIINum(StaticAsciiData, Rules?.Wager ?? 0, 0x1E, 0x4);
@@ -481,11 +480,6 @@ namespace Crystal.TetraMaster.Tables
             Utils.SetASCIINum(StaticAsciiData, Restrictions?.CommentId ?? 1, 0x26, 0x1);
             Utils.SetASCIINum(StaticAsciiData, Restrictions?.CardPowerMax ?? 999, 0x27, 0x5);
             Utils.SetASCIINum(StaticAsciiData, Restrictions?.CardPowerMin ?? 0, 0x2C, 0x5);
-        }
-
-        private bool IsReady()
-        {
-            return NumMembers > 1 && MasterPolId != 0;
         }
 
         public void SendMemberListToTable()
@@ -624,6 +618,10 @@ namespace Crystal.TetraMaster.Tables
                 // Weird case?
                 if (NumMembers == 0 && State != 0)
                     return -32872;
+
+                // Setting up
+                if (NumMembers > 0 && State == 0)
+                    return -32871;
 
                 // Player Null Check
                 if (player == null)
