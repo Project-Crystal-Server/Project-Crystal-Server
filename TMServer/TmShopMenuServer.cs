@@ -104,6 +104,7 @@ namespace Crystal.TetraMaster
                     init.GetParamNumber("Vol", 0, out int volume);
                     string charaName = init.GetParamHexStr("CN", 0);
                     init.GetParamId("GID", 0, out ulong gameId);
+                    gameId = Mg.CryptPolId(gameId);
                     init.GetParamNumber("L", 0, out int language);
                     init.GetParamNumber("GLD", 0, out int guild);
 

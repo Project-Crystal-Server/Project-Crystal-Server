@@ -96,6 +96,7 @@ namespace Crystal.TetraMaster.Models
             IrcChannel = $"#ROOM{roomId:D4}00";
             IrcClient = new PolIrcClient($"Room:{Name}", Id, OnReceiveMsg);
             Users = new(maxPlayers);
+            MaxTables = maxTables;
             MaxPlayers = maxPlayers;
             VsOnly = vsOnly;
             ChatSuppressed = chatSuppressed;
@@ -120,8 +121,8 @@ namespace Crystal.TetraMaster.Models
             Utils.SetASCIINum(StaticAsciiData, (ulong)MaxTables, 0x42, 3);
             Utils.SetASCIINum(StaticAsciiData, (ulong)MaxPlayers, 0x45, 3);
             Utils.SetASCIINum(StaticAsciiData, ChatSuppressed ? 1UL : 0UL, 0x48, 1);
-            Utils.SetASCIINum(StaticAsciiData, 0, 0x49, 2);
-            Utils.SetASCIINum(StaticAsciiData, 0, 0x4B, 4);
+            Utils.SetASCIINum(StaticAsciiData, Domain, 0x49, 2); // Event Domain
+            Utils.SetASCIINum(StaticAsciiData, Volume, 0x4B, 4); // Event Volume
         }
 
         private void OnReceiveMsg(string from, string data)

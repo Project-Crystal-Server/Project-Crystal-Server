@@ -37,9 +37,9 @@ namespace Crystal.Common.MiniGame.PolFileSystem.FileEntries
         [FieldOffset(0x24)] public ushort Volume;
         [FieldOffset(0x27)] public byte Domain;
         [FieldOffset(0x28)] private fixed byte GameDataBuff[0x80];
-        [FieldOffset(0x78)] private fixed byte UnknownBuff[0x10];
+        [FieldOffset(0x78)] private fixed byte ReservedBuff[0x10];
         [FieldOffset(0xB8)] private fixed byte IrcChannelBuff[0x10];
-        [FieldOffset(0xC5)] private fixed byte Unknown2Buff[0x3];
+        [FieldOffset(0xC5)] private fixed byte PaddingBuff[0x3];
 
         public const int SIZE = 0xC8;
 

@@ -184,6 +184,7 @@ namespace Crystal.Common.PolClient
 
         public void Notice(string target, string message)
         {
+            Log.Debug($"Sending Msg: {message}");
             SendLine($"NOTICE {SqCrypto.ScramblePolId(target)} :{message}");
         }
 
