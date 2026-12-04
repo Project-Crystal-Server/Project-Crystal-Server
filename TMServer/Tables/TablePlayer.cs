@@ -29,6 +29,7 @@ namespace Crystal.TetraMaster.Tables
         public uint AverageRank;
         public uint Money;
         public uint VsRating;
+        public long LastPongTick;
 
         public TablePlayer(ulong id, uint gameId, string name, uint averageRank, uint money, uint vsRating)
         {

@@ -125,15 +125,8 @@ namespace Crystal.TetraMaster
                 return response.AddCommand("PM", -1).Build();
             }
 
-            // Placeholders: value = param index
+            // Unknown params sent empty
             object[] po = new object[71];
-            for (int i = 0; i < po.Length; i++)
-                po[i] = i;
-            for (int i = 10; i <= 11; i++)
-                po[i] = $"0x{i:X16}";
-            for (int i = 12; i <= 15; i++)
-                po[i] = $"{i}.5";
-
             po[0] = $"0x{contentId:X16}";
             po[1] = subId;
             po[2] = name;

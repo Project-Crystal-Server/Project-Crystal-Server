@@ -38,6 +38,7 @@ namespace Crystal.Common.MiniGame
         public byte Class;
         public string Name;
         public byte[] GameData;
+        public long LastPongTick;
 
         public MgPlayer(ulong id, ulong roomId, int time, int gameId, int level, int rating, ushort volume, byte domain, byte classType, string charaName, byte[] gameData)
         {

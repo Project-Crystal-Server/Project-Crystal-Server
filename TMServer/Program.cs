@@ -94,11 +94,7 @@ namespace Crystal.TetraMaster
             while (true)
             {
                 string command = Console.ReadLine();
-                if (command.StartsWith("test"))
-                {
-                    ShopMenuServer?.Test();
-                }
-                else if (command.Equals("clear"))
+                if (command.Equals("clear"))
                     Console.Clear();
 
                 Thread.Sleep(500);

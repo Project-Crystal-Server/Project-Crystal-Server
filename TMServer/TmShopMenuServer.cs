@@ -280,11 +280,5 @@ namespace Crystal.TetraMaster
                 //B2002702@Dead=/N=?
             }
         }
-
-        public void Test()
-        {
-            ZoneList[0].RoomList[0].Tables[0].Test();
-        }
-
     }
 }

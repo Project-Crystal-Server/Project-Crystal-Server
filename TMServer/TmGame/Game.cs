@@ -283,6 +283,17 @@ namespace Crystal.TetraMaster.TmGame
             }
         }
 
+        public void DropPlayer(ulong id)
+        {
+            if (PolId2Player.TryGetValue(SqCrypto.PolIdToPolProData(id), out GamePlayer player))
+                PlayerQuit(player);
+        }
+
+        public void Stop()
+        {
+            EndGame();
+        }
+
         private void PlayerQuit(GamePlayer player)
         {
             int seat;
