@@ -106,6 +106,41 @@ namespace Crystal.TetraMaster
                 response = ok ? response.AddCommand("GK", 1) : response.AddCommand("GG", 1).AddCommand("PE", -1);
                 PolProfileChannel.Notice(from, response.Build());
             }
+            // Character profile get: PO / PM
+            else if (mgPacket.HasCmd("PG"))
+            {
+                PolProfileChannel.Notice(from, BuildProfileAnswer(from, mgPacket.GetCmd("PG")));
+            }
+        }
+
+        // PG: 0x{cid:X16}, subId. PO: 71 params
+        private static string BuildProfileAnswer(string polId, MgCommand cmdPG)
+        {
+            MgPacketBuilder response = new(PacketType.Profile);
+
+            if (!cmdPG.GetParamId(0, out ulong contentId, false)
+                || !PolDatabase.GetCharacter((uint)contentId, out uint subId, out string name, out string info))
+            {
+                Program.Log.Info($"{polId} requested unknown TM profile {cmdPG.GetParamStr(0)}");
+                return response.AddCommand("PM", -1).Build();
+            }
+
+            // Placeholders: value = param index
+            object[] po = new object[71];
+            for (int i = 0; i < po.Length; i++)
+                po[i] = i;
+            for (int i = 10; i <= 11; i++)
+                po[i] = $"0x{i:X16}";
+            for (int i = 12; i <= 15; i++)
+                po[i] = $"{i}.5";
+
+            po[0] = $"0x{contentId:X16}";
+            po[1] = subId;
+            po[2] = name;
+            po[9] = info;
+
+            Program.Log.Info($"{polId} requested TM profile {(uint)contentId} \"{name}\"");
+            return response.AddCommand("PO", po).Build();
         }
 
         // cmdId: 0x{cid:X16}, subId. CI: n, info (info commas sent as 0x06)
