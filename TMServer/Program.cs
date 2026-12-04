@@ -21,6 +21,7 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 
 using Crystal.Common.MiniGame;
 using Crystal.Common.PolFileSystem;
+using Crystal.TetraMaster.Trades;
 using NLog;
 using System;
 using System.IO;
@@ -35,6 +36,7 @@ namespace Crystal.TetraMaster
 
         private static TmBalancerServer BalancerServer;
         private static TmShopMenuServer ShopMenuServer;
+        private static TradeServer TradeServer;
 
         static void Main(string[] args)
         {
@@ -73,9 +75,9 @@ namespace Crystal.TetraMaster
             PolDatabase.PASSWORD = config.PolDbPassword ?? PolDatabase.PASSWORD;
 
             // Args
-            ProcessArgs(args, out bool startBalancer, out bool startShopMenuServer);
+            ProcessArgs(args, out bool startBalancer, out bool startShopMenuServer, out bool startTradeServer);
 
-            startBalancer = startShopMenuServer = true;
+            startBalancer = startShopMenuServer = startTradeServer = true;
 
             // Start the servers. Requires a POLAuth instance running in minigame mode.
             if (startBalancer)
@@ -88,6 +90,12 @@ namespace Crystal.TetraMaster
             {
                 ShopMenuServer = new TmShopMenuServer(TmConstants.SHOPMENU_POLID, TmConstants.SHOPMENU_DOMAIN, TmConstants.SHOPMENU_VOLUME);
                 ShopMenuServer.StartServer();
+            }
+
+            if (startTradeServer)
+            {
+                TradeServer = new TradeServer(TmConstants.TRADE_POLID);
+                TradeServer.StartServer();
             }
 
             // Command line loop
@@ -139,13 +147,13 @@ namespace Crystal.TetraMaster
             return config;
         }
 
-        private static void ProcessArgs(string[] args, out bool startBalancer, out bool startShopMenuServer)
+        private static void ProcessArgs(string[] args, out bool startBalancer, out bool startShopMenuServer, out bool startTradeServer)
         {
             // Default
             if (args.Length == 0)
-                startBalancer = startShopMenuServer = true;
+                startBalancer = startShopMenuServer = startTradeServer = true;
             else
-                startBalancer = startShopMenuServer = false;
+                startBalancer = startShopMenuServer = startTradeServer = false;
 
             // Find args
             for (int i = 0; i < args.Length; i++)
@@ -157,6 +165,9 @@ namespace Crystal.TetraMaster
                         break;
                     case "--shopmenu":
                         startShopMenuServer = true;
+                        break;
+                    case "--trade":
+                        startTradeServer = true;
                         break;
                 }
             }

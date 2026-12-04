@@ -46,5 +46,8 @@ namespace Crystal.TetraMaster
         public const ulong  SHOPMENU_POLID  = 0x000000cbef2bfd2c;
         public const byte   SHOPMENU_DOMAIN = 2;
         public const ushort SHOPMENU_VOLUME = 0;
+
+        // Trade server, 'D' entry in each room's PTL. ID is hardcoded.
+        public const ulong  TRADE_POLID     = 0x000000cbe7dd142c; // TMTR0001
     }
 }

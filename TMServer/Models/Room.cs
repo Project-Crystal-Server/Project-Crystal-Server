@@ -22,6 +22,7 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 using Crystal.Common;
 using Crystal.TetraMaster.Packets;
 using Crystal.TetraMaster.Tables;
+using Crystal.TetraMaster.Trades;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -298,6 +299,11 @@ namespace Crystal.TetraMaster.Models
                 var tableData = MemoryMarshal.Cast<TableFileEntry, byte>(new ReadOnlySpan<TableFileEntry>(tableEntry));
                 TableFile.InsertNewEntry(tableData);
             }
+
+            // Trade server entry
+            var tradeEntry = TableFileEntry.Create(TradeServer.CreateListing(TRADE_POLID));
+            var tradeData = MemoryMarshal.Cast<TableFileEntry, byte>(new ReadOnlySpan<TableFileEntry>(tradeEntry));
+            TableFile.InsertNewEntry(tradeData);
 
             // Write the updBuff start val
             PolFile file = PolFileSys.OpenFileDirect(Id, Volume, Domain, "b/g/PTL", out object fileLock);
