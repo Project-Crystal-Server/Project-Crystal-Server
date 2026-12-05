@@ -71,5 +71,43 @@ namespace Crystal.TetraMaster
                 conn.Dispose();
             }
         }
+
+        // Ret true if a TM character with this content id exists
+        public static bool GetCharacter(uint contentId, out uint subId, out string name, out string info)
+        {
+            subId = 0;
+            name = "";
+            info = "";
+
+            using MySqlConnection conn = new($"Server={HOST}; Port={PORT}; Database={DB_NAME}; UID={USERNAME}; Password={PASSWORD}");
+            try
+            {
+                conn.Open();
+                MySqlCommand cmd = new(@"
+                    SELECT subId, name, info FROM characters
+                    WHERE (id & 0xFFFFFFFF) = @contentId AND contentClass = @contentClass
+                    LIMIT 1", conn);
+                cmd.Parameters.AddWithValue("@contentId", contentId);
+                cmd.Parameters.AddWithValue("@contentClass", CONTENT_CLASS_TM);
+
+                using MySqlDataReader reader = cmd.ExecuteReader();
+                if (!reader.Read())
+                    return false;
+
+                subId = reader.GetUInt32("subId");
+                name = reader.GetString("name");
+                info = reader.GetString("info");
+                return true;
+            }
+            catch (MySqlException e)
+            {
+                Program.Log.Error(e.ToString());
+                return false;
+            }
+            finally
+            {
+                conn.Dispose();
+            }
+        }
     }
 }

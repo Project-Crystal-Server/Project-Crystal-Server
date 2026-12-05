@@ -68,6 +68,11 @@ namespace Crystal.TetraMaster
             return true;
         }
 
+        public void StopServer()
+        {
+            PolShopMenuChannel.Disconnect();
+        }
+
         private void OnReceiveMessage(string from, string data)
         {
             MgPacket mgPacket = MgPacket.Parse(data);
@@ -280,11 +285,5 @@ namespace Crystal.TetraMaster
                 //B2002702@Dead=/N=?
             }
         }
-
-        public void Test()
-        {
-            ZoneList[0].RoomList[0].Tables[0].Test();
-        }
-
     }
 }

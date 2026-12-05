@@ -26,12 +26,17 @@ using Crystal.TetraMaster.TmGame;
 using Crystal.Common.MiniGame;
 using Crystal.Common.MiniGame.Packets;
 using Crystal.Common.PolClient;
+using System;
+using System.Collections.Generic;
+using System.Threading;
 
 namespace Crystal.TetraMaster.Tables
 {
     public class Table
     {
         const int MAX_TABLE_MEMBERS = 3;
+        const int PONG_TIMEOUT_MS = 15000 * 2; // Client pongs every 15s for tables
+        const int PONG_CHECK_MS = 5000; 
 
         // Table Properties
         public readonly ulong Id;
@@ -39,12 +44,13 @@ namespace Crystal.TetraMaster.Tables
         public readonly string IrcChannel;
         private readonly string ParentRoomIrcId;
         public readonly PolIrcClient TableLobbyChannel;
+        private Timer PongTimer;
         public byte[] StaticAsciiData = new byte[0x40];
 
         // Table State
         public byte State;
         private ulong MasterPolId;
-        private TablePlayer[] Members = new TablePlayer[MAX_TABLE_MEMBERS];
+        private readonly TablePlayer[] Members = new TablePlayer[MAX_TABLE_MEMBERS];
         private uint NumMembers = 0;
 
         // Table Settings
@@ -87,7 +93,6 @@ namespace Crystal.TetraMaster.Tables
                 CanModifyRules = true;
 
             ForcedRules = rules;
-
             ParentRoomIrcId = SqCrypto.PolIdToPolProData(roomId);
 
             Utils.ClrASCII(StaticAsciiData);
@@ -99,6 +104,7 @@ namespace Crystal.TetraMaster.Tables
         {
             // Start IRC Client
             TableLobbyChannel.Connect("127.0.0.1", MgConstants.MG_IRC_PORT);
+            PongTimer = new Timer(_ => CheckPongTimeouts(), null, PONG_CHECK_MS, PONG_CHECK_MS);
             return true;
         }
 
@@ -123,238 +129,202 @@ namespace Crystal.TetraMaster.Tables
             if (mgPacket == null)
                 return;
 
-            // Is initializing user?
-            if (mgPacket.Type == PacketType.Game)
+            lock (Members)
             {
-                TmPacket packet = new(mgPacket.GetGamePacketData());
-                string strPolData = SqCrypto.PolIdToPolProData(Id);
-                Program.Log.Info($"Table {strPolData} got msg: {data}");
-                    
-                //Game Opcodes
-                if (packet.CatCode == 0x43 && CurrentGame != null)
-                    CurrentGame.ReceivePacket(from, packet);
-
-                // Table enter request
-                if (packet.HasCommand("GameEN"))
+                // Is initializing user?
+                if (mgPacket.Type == PacketType.Game)
                 {
-                    /*
-                     * Errors:
-                     * -32872: You cannot make a reservation, since all reservations were cancelled.
-                     * -32871: Cannot make a reserveration.
-                     * -32870: You cannot make a reservation, since this table is full.
-                     * -32869: Already registered.
-                     */
+                    TmPacket packet = new(mgPacket.GetGamePacketData());
+                    string strPolData = SqCrypto.PolIdToPolProData(Id);
+                    if (!packet.HasCommand("Pong"))
+                        Program.Log.Debug($"[Table {strPolData}] Got msg: {data}");
+                        
+                    //Game Opcodes
+                    if (packet.CatCode == 0x43 && CurrentGame != null)
+                        CurrentGame.ReceivePacket(from, packet);
 
-                    // Grab User
-                    TmGameCommand init = packet.GetCommand("GameEN");
-                    init.GetParamId("NN", 0, out ulong playerPolId);
-                    init.GetParamNumber("HID", 0, out int hid);
-                    init.GetParamNumber("Dm", 0, out int domain);
-                    init.GetParamNumber("Vol", 0, out int volume);
-                    string charaName = init.GetParamHexStr("CN", 0);
-                    string handleName = init.GetParamHexStr("HN", 0);
-                    init.GetParamNumber("L", 0, out int language);
+                    // Table enter request
+                    if (packet.HasCommand("GameEN"))
+                    {
+                        /*
+                         * Errors:
+                         * -32872: You cannot make a reservation, since all reservations were cancelled.
+                         * -32871: Cannot make a reserveration.
+                         * -32870: You cannot make a reservation, since this table is full.
+                         * -32869: Already registered.
+                         */
 
-                    // Setup User and Update
-                    int answer;
-                    TablePlayer enteringPlayer = TableDb.LoadTablePlayer(playerPolId);
-                    if (enteringPlayer != null)
-                        answer = AddPlayer(enteringPlayer);
-                    else
-                        answer = -32871;
+                        // Grab User
+                        TmGameCommand init = packet.GetCommand("GameEN");
+                        init.GetParamId("NN", 0, out ulong playerPolId);
+                        init.GetParamNumber("HID", 0, out int hid);
+                        init.GetParamNumber("Dm", 0, out int domain);
+                        init.GetParamNumber("Vol", 0, out int volume);
+                        string charaName = init.GetParamHexStr("CN", 0);
+                        string handleName = init.GetParamHexStr("HN", 0);
+                        init.GetParamNumber("L", 0, out int language);
 
-                    // Response
-                    string response = new TmPacketBuilder(0x41, 0x02, 0x00)
-                        .Command(new TmGameCommandBuilder("GameEA")
-                            .Param("EN", answer).End()
-                        ).Build();
-                    TableLobbyChannel.Notice(from, response);
+                        // Setup User and Update
+                        int answer;
+                        TablePlayer enteringPlayer = TableDb.LoadTablePlayer(playerPolId);
+                        if (enteringPlayer != null)
+                            answer = AddPlayer(enteringPlayer);
+                        else
+                            answer = -32871;
 
-                    UpdateTable();
-                }
-                // Table enter COM request
-                else if (packet.HasCommand("GameENC"))
-                {
-                    /*
-                     * Errors:
-                     * -32872: You cannot make a reservation, since all reservations were cancelled.
-                     * -32871: Cannot make a reserveration.
-                     * -32870: You cannot make a reservation, since this table is full.
-                     * -32869: Already registered.
-                     */
+                        // Response
+                        string response = new TmPacketBuilder(0x41, 0x02, 0x00)
+                            .Command(new TmGameCommandBuilder("GameEA")
+                                .Param("EN", answer).End()
+                            ).Build();
+                        TableLobbyChannel.Notice(from, response);
 
-                    // Grab User
-                    TmGameCommand init = packet.GetCommand("GameENC");
-                    init.GetParamId("NN", 0, out ulong playerPolId);
-                    init.GetParamNumber("HID", 0, out int hid);
-                    init.GetParamNumber("Dm", 0, out int domain);
-                    init.GetParamNumber("Vol", 0, out int volume);
-                    string charaName = init.GetParamHexStr("CN", 0);
-                    string handleName = init.GetParamHexStr("HN", 0);
-                    init.GetParamNumber("L", 0, out int language);
+                        UpdateTable();
+                    }
+                    // Table enter COM request
+                    else if (packet.HasCommand("GameENC"))
+                    {
+                        /*
+                         * Errors:
+                         * -32872: You cannot make a reservation, since all reservations were cancelled.
+                         * -32871: Cannot make a reserveration.
+                         * -32870: You cannot make a reservation, since this table is full.
+                         * -32869: Already registered.
+                         */
 
-                    // Setup User and Update
-                    int answer;
-                    TablePlayer enteringPlayer = TableDb.LoadTablePlayer(playerPolId);
-                    if (enteringPlayer != null)
-                        answer = AddPlayer(enteringPlayer);
-                    else
-                        answer = -32871;
+                        // Grab User
+                        TmGameCommand init = packet.GetCommand("GameENC");
+                        init.GetParamId("NN", 0, out ulong playerPolId);
+                        init.GetParamNumber("HID", 0, out int hid);
+                        init.GetParamNumber("Dm", 0, out int domain);
+                        init.GetParamNumber("Vol", 0, out int volume);
+                        string charaName = init.GetParamHexStr("CN", 0);
+                        string handleName = init.GetParamHexStr("HN", 0);
+                        init.GetParamNumber("L", 0, out int language);
 
-                    if (answer == 1)
+                        // Setup User and Update
+                        int answer;
+                        TablePlayer enteringPlayer = TableDb.LoadTablePlayer(playerPolId);
+                        if (enteringPlayer != null)
+                            answer = AddPlayer(enteringPlayer);
+                        else
+                            answer = -32871;
+
+                        if (answer == 1)
+                        {
+                            if (CurrentGame != null)
+                                return;
+                            CurrentGame = new Game(this, true, NumMembers, Rules);
+                        }
+
+                        // Response
+                        string response = new TmPacketBuilder(0x41, 0x13, 0x00)
+                            .Command(new TmGameCommandBuilder("GameECA")
+                                .Param("EN", answer).End()
+                            ).Build();
+                        TableLobbyChannel.Notice(from, response);
+
+                        UpdateTable();
+                    }
+                    else if (packet.HasCommand("CheckJoinTable"))
+                    {
+                        string response = new TmPacketBuilder(0x2E, 0x00, 0x00)
+                            .Command(new TmGameCommandBuilder("CheckJoinTable_Ans")
+                                .Param("Join", 0)
+                                .Param("Mem", 1)
+                                .End()
+                            ).Build();
+                        TableLobbyChannel.Notice(from, response);
+                    }
+                    // The master has started the game
+                    else if (packet.HasCommand("GameReady"))
                     {
                         if (CurrentGame != null)
                             return;
-                        CurrentGame = new Game(this, true, NumMembers, Rules);
+                        CurrentGame = new Game(this, false, NumMembers, Rules);
+
+                        for (int i = 1; i < NumMembers; i++)
+                        {
+                            var target = SqCrypto.PolIdToPolProData(Members[i].Id);
+                            var startGameMsg = new TmPacketBuilder(0x41, 0x07, 0x00).Build();
+                            TableLobbyChannel.Notice(target, startGameMsg);
+                        }
                     }
-
-                    // Response
-                    string response = new TmPacketBuilder(0x41, 0x13, 0x00)
-                        .Command(new TmGameCommandBuilder("GameECA")
-                            .Param("EN", answer).End()
-                        ).Build();
-                    TableLobbyChannel.Notice(from, response);
-
-                    UpdateTable();
-                }
-                else if (packet.HasCommand("CheckJoinTable"))
-                {
-                    string response = new TmPacketBuilder(0x2E, 0x00, 0x00)
-                        .Command(new TmGameCommandBuilder("CheckJoinTable_Ans")
-                            .Param("Join", 0)
-                            .Param("Mem", 1)
-                            .End()
-                        ).Build();
-                    TableLobbyChannel.Notice(from, response);
-                }
-                // The master has started the game
-                else if (packet.HasCommand("GameReady"))
-                {
-                    if (CurrentGame != null)
-                        return;
-                    CurrentGame = new Game(this, false, NumMembers, Rules);
-
-                    for (int i = 1; i < NumMembers; i++)
+                    // Enter game request (all players send this)
+                    else if (packet.HasCommand("Req"))
                     {
-                        var target = SqCrypto.PolIdToPolProData(Members[i].Id);
-                        var startGameMsg = new TmPacketBuilder(0x41, 0x07, 0x00).Build();
-                        TableLobbyChannel.Notice(target, startGameMsg);
+                        if (CurrentGame == null)
+                            return;
+
+                        /* 
+                         * Errors:
+                         * -32872: Could not start game as the reservation was cancelled.
+                         * -32871: Could not start game.
+                         * -32870: Could not start game as this table is full.
+                         * -32869: Could not start game.
+                         */
+                        // Enter Game Request
+                        TmGameCommand reqPacket = packet.GetCommand("Req");
+                        reqPacket.GetParamId("NN", 0, out ulong playerId);
+                        reqPacket.GetParamNumber("HID", 0, out int handleId);
+                        reqPacket.GetParamNumber("Dm", 0, out int domain);
+                        reqPacket.GetParamNumber("Vol", 0, out int volume);
+                        string charaName = reqPacket.GetParamHexStr("CN", 0);
+                        string handleName = reqPacket.GetParamHexStr("HN", 0);
+
+                        uint gameId = 0;
+                        for (int i = 0; i < NumMembers; i++)
+                        {
+                            if (Members[i].Id == playerId)
+                                gameId = Members[i].GameId;
+                        }
+
+                        int result = CurrentGame.AddPlayer(playerId, gameId, domain, volume, handleId, charaName, handleName);
+
+                        // Response codes
+                        int answer = 1;
+                        if (result == -1)
+                            answer = -32870;
+                        else if (result < 0)
+                            answer = -32871;
+
+                        // Build and send the PLAYACK packet
+                        string resultMsg;
+                        var ackCommand = new TmGameCommandBuilder("PLAYACK")
+                            .Param("EN", answer)
+                            .End();
+                        if (answer == 1)
+                        {
+                            resultMsg = new TmPacketBuilder(0x02, 0x00, 0x00)
+                                .Command(ackCommand)
+                                .Command(GetTetCommand())
+                                .Command(GetTabCommand())
+                                .Command(GetMLCommand())
+                                .Build();
+                        }
+                        else
+                        {
+                            resultMsg = new TmPacketBuilder(0x02, 0x00, 0x00)
+                                .Command(ackCommand).Build();
+                        }
+
+                        TableLobbyChannel.Notice(from, resultMsg);
                     }
-                }
-                // Enter game request (all players send this)
-                else if (packet.HasCommand("Req"))
-                {
-                    if (CurrentGame == null)
-                        return;
-
-                    /* 
-                     * Errors:
-                     * -32872: Could not start game as the reservation was cancelled.
-                     * -32871: Could not start game.
-                     * -32870: Could not start game as this table is full.
-                     * -32869: Could not start game.
-                     */
-                    // Enter Game Request
-                    TmGameCommand reqPacket = packet.GetCommand("Req");
-                    reqPacket.GetParamId("NN", 0, out ulong playerId);
-                    reqPacket.GetParamNumber("HID", 0, out int handleId);
-                    reqPacket.GetParamNumber("Dm", 0, out int domain);
-                    reqPacket.GetParamNumber("Vol", 0, out int volume);
-                    string charaName = reqPacket.GetParamHexStr("CN", 0);
-                    string handleName = reqPacket.GetParamHexStr("HN", 0);
-
-                    uint gameId = 0;
-                    for (int i = 0; i < NumMembers; i++)
+                    // Client setup itself and is ready to wait
+                    else if (packet.HasCommand("GameOK"))
                     {
-                        if (Members[i].Id == playerId)
-                            gameId = Members[i].GameId;
-                    }
-
-                    int result = CurrentGame.AddPlayer(playerId, gameId, domain, volume, handleId, charaName, handleName);
-
-                    // Response codes
-                    int answer = 1;
-                    if (result == -1)
-                        answer = -32870;
-                    else if (result < 0)
-                        answer = -32871;
-
-                    // Build and send the PLAYACK packet
-                    string resultMsg;
-                    var ackCommand = new TmGameCommandBuilder("PLAYACK")
-                        .Param("EN", answer)
-                        .End();
-                    if (answer == 1)
-                    {
-                        resultMsg = new TmPacketBuilder(0x02, 0x00, 0x00)
-                            .Command(ackCommand)
-                            .Command(GetTetCommand())
-                            .Command(GetTabCommand())
-                            .Command(GetMLCommand())
+                        var resultMsg = new TmPacketBuilder(0x41, 0x9, 0x00)
+                            .Command(new TmGameCommandBuilder("GameWa")
+                                .Param("Error", 0)
+                                .End())
                             .Build();
+
+                        TableLobbyChannel.Notice(from, resultMsg);
                     }
-                    else
+                    // Table set rules and restrictions
+                    else if (!packet.HasCommand("Save") && packet.HasCommand("Tet") && packet.HasCommand("Tab"))
                     {
-                        resultMsg = new TmPacketBuilder(0x02, 0x00, 0x00)
-                            .Command(ackCommand).Build();
-                    }
-
-                    TableLobbyChannel.Notice(from, resultMsg);
-                }
-                // Client setup itself and is ready to wait
-                else if (packet.HasCommand("GameOK"))
-                {
-                    var resultMsg = new TmPacketBuilder(0x41, 0x9, 0x00)
-                        .Command(new TmGameCommandBuilder("GameWa")
-                            .Param("Error", 0)
-                            .End())
-                        .Build();
-
-                    TableLobbyChannel.Notice(from, resultMsg);
-                }
-                // Table set rules and restrictions
-                else if (!packet.HasCommand("Save") && packet.HasCommand("Tet") && packet.HasCommand("Tab"))
-                {
-                    // Rules
-                    TmGameCommand tet = packet.GetCommand("Tet");
-                    tet.GetParamNumber("bm", 0, out int wager);
-                    tet.GetParamNumber("du", 0, out int doubleUp);
-                    tet.GetParamNumber("st", 0, out int specialTile);
-                    tet.GetParamNumber("cb", 0, out int chanceBlock);
-                    tet.GetParamNumber("ca", 0, out int rotatingBlock);
-                    tet.GetParamNumber("gs", 0, out int quitType);
-                    tet.GetParamNumber("tl", 0, out int timerId);
-                    Rules = new((uint)wager, doubleUp == 1, specialTile == 1, chanceBlock == 1, rotatingBlock == 1, (byte)quitType, (byte)timerId);
-
-                    // Restrictions
-                    TmGameCommand tab = packet.GetCommand("Tab");
-                    tab.GetParamNumber("in", 0, out int observeMode);
-                    tab.GetParamNumber("lu", 0, out int cardLevelUpper);
-                    tab.GetParamNumber("ll", 0, out int cardLevelLower);
-                    tab.GetParamNumber("au", 0, out int unkUpper);
-                    tab.GetParamNumber("al", 0, out int unkLower);
-                    tab.GetParamNumber("co", 0, out int commentId);
-                    tab.GetParamNumber("pa", 0, out int pwdEnable);
-                    string password = null;
-                    if (pwdEnable == 1)
-                        password = tab.GetParamHexStr("pw", 0);
-                     Restrictions = new((byte)observeMode, (uint)cardLevelLower, (uint)cardLevelUpper, (uint)unkLower, (uint)unkUpper, (byte)commentId, (byte)pwdEnable, password);
-
-                    // Setup done
-                    if (State == 0 && NumMembers > 0)
-                        State = 1;
-
-                    SendRulesAndRestrictions(from);
-                    UpdateTable();
-                }
-                // Table save settings
-                else if (packet.HasCommand("Save"))
-                {
-                    TmGameCommand saveCmd = packet.GetCommand("Save");
-                    saveCmd.GetParamNumber("Game", 0, out int onRuleSettings);
-                    saveCmd.GetParamNumber("Tbl", 0, out int onTableSettings);
-                    if (packet.HasCommand("Tet"))
-                    {
+                        // Rules
                         TmGameCommand tet = packet.GetCommand("Tet");
                         tet.GetParamNumber("bm", 0, out int wager);
                         tet.GetParamNumber("du", 0, out int doubleUp);
@@ -363,11 +333,9 @@ namespace Crystal.TetraMaster.Tables
                         tet.GetParamNumber("ca", 0, out int rotatingBlock);
                         tet.GetParamNumber("gs", 0, out int quitType);
                         tet.GetParamNumber("tl", 0, out int timerId);
-                        Database.SaveRuleSettings(SqCrypto.PolProDataToPolId(from, 0, 0), (uint)wager, doubleUp == 1, specialTile == 1, chanceBlock == 1, rotatingBlock == 1, (byte)quitType, (byte)timerId);
-                    }
+                        Rules = new((uint)wager, doubleUp == 1, specialTile == 1, chanceBlock == 1, rotatingBlock == 1, (byte)quitType, (byte)timerId);
 
-                    if (packet.HasCommand("Tab"))
-                    {
+                        // Restrictions
                         TmGameCommand tab = packet.GetCommand("Tab");
                         tab.GetParamNumber("in", 0, out int observeMode);
                         tab.GetParamNumber("lu", 0, out int cardLevelUpper);
@@ -379,88 +347,137 @@ namespace Crystal.TetraMaster.Tables
                         string password = null;
                         if (pwdEnable == 1)
                             password = tab.GetParamHexStr("pw", 0);
-                        Database.SaveTableSettings(SqCrypto.PolProDataToPolId(from, 0, 0), (byte)observeMode, (uint)cardLevelLower, (uint)cardLevelUpper, (uint)unkLower, (uint)unkUpper, (byte)commentId, (byte)pwdEnable, password);
-                    }
-                }
-                // Table member list request
-                else if (packet.HasCommand("GameM"))
-                {
-                    TmGameCommand memberListReq = packet.GetCommand("GameM");
-                    memberListReq.GetParamId("ID", 0, out ulong requestingPlayerId);
-                    SendMemberList(from, requestingPlayerId);
-                }
-                // Table rule request
-                else if (packet.HasCommand("Rule"))
-                {
-                    SendRulesAndRestrictions(from);
-                }
-                // Table exit request
-                else if (packet.HasCommand("GameQT"))
-                {
-                    /*
-                     * Errors:
-                     * -32869: ??? doesn't seem to do anything
-                     * -32871: 
-                     */
+                         Restrictions = new((byte)observeMode, (uint)cardLevelLower, (uint)cardLevelUpper, (uint)unkLower, (uint)unkUpper, (byte)commentId, (byte)pwdEnable, password);
 
-                    // Get the id of the quitting player
-                    TmGameCommand quitReq = packet.GetCommand("GameQT");
-                    bool isKicked = quitReq.GetParamId("ID", 0, out ulong kickedPlayer);
-                    int quitAnswer;
+                        // Setup done
+                        if (State == 0 && NumMembers > 0)
+                            State = 1;
 
-                    if (!isKicked)
-                    {
-                        ulong requestingPlayerId = SqCrypto.PolProDataToPolId(from, 0, 0);
-                        quitAnswer = RemovePlayer(requestingPlayerId);
+                        SendRulesAndRestrictions(from);
+                        UpdateTable();
                     }
-                    else
+                    // Table save settings
+                    else if (packet.HasCommand("Save"))
                     {
-                        string targetCharName = null;
-                        for (int i = 1; i < NumMembers; i++)
+                        TmGameCommand saveCmd = packet.GetCommand("Save");
+                        saveCmd.GetParamNumber("Game", 0, out int onRuleSettings);
+                        saveCmd.GetParamNumber("Tbl", 0, out int onTableSettings);
+                        if (packet.HasCommand("Tet"))
                         {
-                            if (Members[i]?.Id == kickedPlayer)
-                                targetCharName = Members[i].Name;
+                            TmGameCommand tet = packet.GetCommand("Tet");
+                            tet.GetParamNumber("bm", 0, out int wager);
+                            tet.GetParamNumber("du", 0, out int doubleUp);
+                            tet.GetParamNumber("st", 0, out int specialTile);
+                            tet.GetParamNumber("cb", 0, out int chanceBlock);
+                            tet.GetParamNumber("ca", 0, out int rotatingBlock);
+                            tet.GetParamNumber("gs", 0, out int quitType);
+                            tet.GetParamNumber("tl", 0, out int timerId);
+                            Database.SaveRuleSettings(SqCrypto.PolProDataToPolId(from, 0, 0), (uint)wager, doubleUp == 1, specialTile == 1, chanceBlock == 1, rotatingBlock == 1, (byte)quitType, (byte)timerId);
                         }
-                        if (targetCharName != null)
+
+                        if (packet.HasCommand("Tab"))
                         {
-                            SendKickMessageToTable(kickedPlayer, Members[0].Name, targetCharName);
-                            quitAnswer = RemovePlayer(kickedPlayer);
+                            TmGameCommand tab = packet.GetCommand("Tab");
+                            tab.GetParamNumber("in", 0, out int observeMode);
+                            tab.GetParamNumber("lu", 0, out int cardLevelUpper);
+                            tab.GetParamNumber("ll", 0, out int cardLevelLower);
+                            tab.GetParamNumber("au", 0, out int unkUpper);
+                            tab.GetParamNumber("al", 0, out int unkLower);
+                            tab.GetParamNumber("co", 0, out int commentId);
+                            tab.GetParamNumber("pa", 0, out int pwdEnable);
+                            string password = null;
+                            if (pwdEnable == 1)
+                                password = tab.GetParamHexStr("pw", 0);
+                            Database.SaveTableSettings(SqCrypto.PolProDataToPolId(from, 0, 0), (byte)observeMode, (uint)cardLevelLower, (uint)cardLevelUpper, (uint)unkLower, (uint)unkUpper, (byte)commentId, (byte)pwdEnable, password);
+                        }
+                    }
+                    // Table member list request
+                    else if (packet.HasCommand("GameM"))
+                    {
+                        TmGameCommand memberListReq = packet.GetCommand("GameM");
+                        memberListReq.GetParamId("ID", 0, out ulong requestingPlayerId);
+                        SendMemberList(from, requestingPlayerId);
+                    }
+                    // Table rule request
+                    else if (packet.HasCommand("Rule"))
+                    {
+                        SendRulesAndRestrictions(from);
+                    }
+                    // Table exit request
+                    else if (packet.HasCommand("GameQT"))
+                    {
+                        /*
+                         * Errors:
+                         * -32869: ??? doesn't seem to do anything
+                         * -32871: 
+                         */
+
+                        // Get the id of the quitting player
+                        TmGameCommand quitReq = packet.GetCommand("GameQT");
+                        bool isKicked = quitReq.GetParamId("ID", 0, out ulong kickedPlayer);
+                        int quitAnswer;
+
+                        if (!isKicked)
+                        {
+                            ulong requestingPlayerId = SqCrypto.PolProDataToPolId(from, 0, 0);
+                            quitAnswer = RemovePlayer(requestingPlayerId);
                         }
                         else
-                            quitAnswer = -1;
+                        {
+                            string targetCharName = null;
+                            for (int i = 1; i < NumMembers; i++)
+                            {
+                                if (Members[i]?.Id == kickedPlayer)
+                                    targetCharName = Members[i].Name;
+                            }
+                            if (targetCharName != null)
+                            {
+                                SendKickMessageToTable(kickedPlayer, Members[0].Name, targetCharName);
+                                quitAnswer = RemovePlayer(kickedPlayer);
+                            }
+                            else
+                                quitAnswer = -1;
+                        }
+
+                        // Not at table
+                        if (quitAnswer < 0)
+                            quitAnswer = -32873;
+
+                        // Response
+                        UpdateTable();
+                        string response = new TmPacketBuilder(0x41, 0x06, 0x00)
+                            .Command(new TmGameCommandBuilder("GameQA")
+                                .Param("QT", quitAnswer).End()
+                            ).Build();
+                        TableLobbyChannel.Notice(from, response);
                     }
+                    // Table exit from game screen
+                    else if (packet.HasCommand("GameExit"))
+                    {
+                        RemovePlayer(SqCrypto.PolProDataToPolId(from, 0, 0));
+                        UpdateTable();
 
-                    // Not at table
-                    if (quitAnswer < 0)
-                        quitAnswer = -32873;
+                        // Always succeed
+                        string response = new TmPacketBuilder(0x41, 0x0E, 0x00)
+                            .Command(new TmGameCommandBuilder("GameEA")
+                                .Param("Exit", 1).End()
+                            ).Build();
+                        TableLobbyChannel.Notice(from, response);
+                    }
+                    // Ping/Pong
+                    else if (packet.HasCommand("Pong"))
+                    {
+                        TmGameCommand pong = packet.GetCommand("Pong");
+                        pong.GetParamNumber("Cnt", 0, out int count);
+                        pong.GetParamNumber("GM", 0, out int game);
 
-                    // Response
-                    UpdateTable();
-                    string response = new TmPacketBuilder(0x41, 0x06, 0x00)
-                        .Command(new TmGameCommandBuilder("GameQA")
-                            .Param("QT", quitAnswer).End()
-                        ).Build();
-                    TableLobbyChannel.Notice(from, response);
-                }
-                // Table exit from game screen
-                else if (packet.HasCommand("GameExit"))
-                {
-                    RemovePlayer(SqCrypto.PolProDataToPolId(from, 0, 0));
-                    UpdateTable();
-
-                    // Always succeed
-                    string response = new TmPacketBuilder(0x41, 0x0E, 0x00)
-                        .Command(new TmGameCommandBuilder("GameEA")
-                            .Param("Exit", 1).End()
-                        ).Build();
-                    TableLobbyChannel.Notice(from, response);
-                }
-                // Ping/Pong
-                else if (packet.HasCommand("Pong"))
-                {
-                    TmGameCommand pong = packet.GetCommand("Pong");
-                    pong.GetParamNumber("Cnt", 0, out int count);
-                    pong.GetParamNumber("GM", 0, out int game);
+                        ulong pongId = SqCrypto.PolProDataToPolId(from, 0, 0);
+                        for (int i = 0; i < NumMembers; i++)
+                        {
+                            if (Members[i].Id == pongId)
+                                Members[i].PongUpdate();
+                        }
+                    }
                 }
             }
         }
@@ -554,14 +571,6 @@ namespace Crystal.TetraMaster.Tables
                             .End()
                         ).Build();
             TableLobbyChannel.Notice(target, gameOwnerMsg);
-        }
-
-        public void Test()
-        {
-            string target = SqCrypto.PolIdToPolProData(Members[1].Id);
-            string testMsg = new TmPacketBuilder(0x41, 0x07, 0x00).Build();
-            //string testMsg = new TmPacketBuilder(0x2b, 0x00, 0x00).Build();
-            TableLobbyChannel.Notice(target, testMsg);
         }
 
         private TmGameCommand GetTetCommand()
@@ -704,6 +713,41 @@ namespace Crystal.TetraMaster.Tables
             }
 
             return 1;
+        }
+
+        private void CheckPongTimeouts()
+        {
+            try
+            {
+                lock (Members)
+                {
+                    List<TablePlayer> timedOut = new();
+                    for (int i = 0; i < NumMembers; i++)
+                    {
+                        if (Members[i].DidTimeout(PONG_TIMEOUT_MS))
+                            timedOut.Add(Members[i]);
+                    }
+
+                    if (timedOut.Count == 0)
+                        return;
+
+                    foreach (TablePlayer player in timedOut)
+                    {
+                        Program.Log.Info($"[Table {SqCrypto.PolIdToPolProData(Id)}] {player.Name} timed out");
+                        CurrentGame?.DropPlayer(player.Id);
+                        RemovePlayer(player.Id);
+                    }
+
+                    if (NumMembers == 0)
+                        CurrentGame?.Stop();
+
+                    UpdateTable();
+                }
+            }
+            catch (Exception e)
+            {
+                Program.Log.Error(e);
+            }
         }
 
         private void SendUpdateMsgToRoom()

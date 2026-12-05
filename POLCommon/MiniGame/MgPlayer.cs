@@ -38,6 +38,7 @@ namespace Crystal.Common.MiniGame
         public byte Class;
         public string Name;
         public byte[] GameData;
+        private long LastPongTick;
 
         public MgPlayer(ulong id, ulong roomId, int time, int gameId, int level, int rating, ushort volume, byte domain, byte classType, string charaName, byte[] gameData)
         {
@@ -54,6 +55,7 @@ namespace Crystal.Common.MiniGame
 
             GameData = new byte[0x20];
             Array.Copy(gameData, GameData, gameData.Length <= 0x20 ? gameData.Length : 0x20);
+            PongUpdate();
         }
 
         public void Update(MgPlayer player)
@@ -70,6 +72,17 @@ namespace Crystal.Common.MiniGame
             Name = player.Name;
 
             Array.Copy(player.GameData, GameData, 0x20);
+            PongUpdate();
+        }
+
+        public void PongUpdate()
+        {
+            LastPongTick = Environment.TickCount64;
+        }
+
+        public bool DidTimeout(long timeoutMs)
+        {
+            return Environment.TickCount64 - LastPongTick > timeoutMs;
         }
 
         public string ToUpdCmd()

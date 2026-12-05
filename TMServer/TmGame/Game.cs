@@ -87,6 +87,7 @@ namespace Crystal.TetraMaster.TmGame
                 GameThread = new(new ThreadStart(ComGameLoop));
             else
                 GameThread = new(new ThreadStart(GameLoop));
+            GameThread.IsBackground = true;
             GameThread.Start();
         }
 
@@ -281,6 +282,17 @@ namespace Crystal.TetraMaster.TmGame
                     }    
                     break;
             }
+        }
+
+        public void DropPlayer(ulong id)
+        {
+            if (PolId2Player.TryGetValue(SqCrypto.PolIdToPolProData(id), out GamePlayer player))
+                PlayerQuit(player);
+        }
+
+        public void Stop()
+        {
+            EndGame();
         }
 
         private void PlayerQuit(GamePlayer player)

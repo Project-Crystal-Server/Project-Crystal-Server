@@ -20,11 +20,15 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 */
 
 using Crystal.Common;
+using Crystal.TetraMaster.Packets;
 using Crystal.TetraMaster.Tables;
+using Crystal.TetraMaster.Trades;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using Crystal.Common.MiniGame;
 using Crystal.Common.MiniGame.Packets;
 using Crystal.Common.MiniGame.PolFileSystem.FileEntries;
@@ -36,6 +40,9 @@ namespace Crystal.TetraMaster.Models
 {
     public class Room
     {
+        const int PONG_TIMEOUT_MS = 60000 * 2; // Client pongs every 60s for rooms
+        const int PONG_CHECK_MS = 10000;
+
         // Room Properties
         public readonly ulong Id;
         public readonly byte Domain;
@@ -57,6 +64,7 @@ namespace Crystal.TetraMaster.Models
         private PolFile PlayerFile;
         private PolFile TableFile;
         private PolIrcClient IrcClient;
+        private Timer PongTimer;
         private readonly List<MgPlayer> Users;
         public readonly Table[] Tables;
 
@@ -127,99 +135,134 @@ namespace Crystal.TetraMaster.Models
 
         private void OnReceiveMsg(string from, string data)
         {
-            Program.Log.Debug($"[{Name}] Got msg: {data}");
-
-            MgPacket lobbyPacket = MgPacket.Parse(data);
-            if (lobbyPacket == null)
+            MgPacket mgPacket = MgPacket.Parse(data);
+            if (mgPacket == null)
                 return;
 
-            if (lobbyPacket.Type == PacketType.Lobby)
+            lock (Users)
             {
-                // Lobby Enter
-                if (lobbyPacket.HasCmd("DE"))
+                if (mgPacket.Type == PacketType.Game)
                 {
-                    MgPlayer player = lobbyPacket.GetCmd("DE").GetPlayer();
-                    MgPlayer existing = Users.Where((e) => e.Id == player.Id).FirstOrDefault();
-                    if (existing != null)
-                        existing.Update(player);
-                    PlayerUpdate(player, existing == null);
+                    TmPacket gamePacket = new(mgPacket.GetGamePacketData());
 
-                    string dsResponse = new MgPacketBuilder(PacketType.Lobby).AddCommand("DS", Id).Build();
-                    IrcClient.Notice(from, dsResponse);
-                }
-                // PTL Update Data Request
-                else if (lobbyPacket.HasCmd("DR"))
-                {
-                    lock (UpdQueue)
+                    // Ping/Pong
+                    if (gamePacket.HasCommand("Pong"))
                     {
-                        lobbyPacket.GetCmd("DR").GetParamNumber(0, out int clientUpdCounter);
-                        int numUpdates = UpdCounter - clientUpdCounter;
+                        ulong pongId = SqCrypto.PolProDataToPolId(from, 0, 0);
+                        Users.Find(e => e.Id == pongId)?.PongUpdate();
+                    }
+                    else
+                        Program.Log.Debug($"[{Name}] Got msg: {data}");
+                }
+                else if (mgPacket.Type == PacketType.Lobby)
+                {
+                    Program.Log.Debug($"[{Name}] Got msg: {data}");
 
-                        // Client ahead (server restarted), reload the PTL file
-                        if (numUpdates < 0)
+                    // Lobby Enter
+                    if (mgPacket.HasCmd("DE"))
+                    {
+                        MgPlayer player = mgPacket.GetCmd("DE").GetPlayer();
+                        MgPlayer existing = Users.Where((e) => e.Id == player.Id).FirstOrDefault();
+                        if (existing != null)
+                            existing.Update(player);
+                        PlayerUpdate(player, existing == null);
+
+                        string dsResponse = new MgPacketBuilder(PacketType.Lobby).AddCommand("DS", Id).Build();
+                        IrcClient.Notice(from, dsResponse);
+                    }
+                    // PTL Update Data Request
+                    else if (mgPacket.HasCmd("DR"))
+                    {
+                        lock (UpdQueue)
                         {
-                            IrcClient.Notice(from, new MgPacketBuilder(PacketType.Lobby).AddCommand("DO").Build());
-                            return;
-                        }
-                        // If client up to date, ignore
-                        if (numUpdates == 0)
-                            return;
-                        // If client is too far behind, reload the PTL file
-                        else if (numUpdates > 20)
-                        {
-                            string doResponse = new MgPacketBuilder(PacketType.Lobby).AddCommand("DO").Build();
-                            IrcClient.Notice(from, doResponse);
-                        }
-                        // Send all updates since sent client counter
-                        else
-                        {
-                            int i = UpdQueueStart;
-                            var builder = new MgPacketBuilder(PacketType.Lobby).AddCommand("DD").AddCommand("DN", numUpdates);
-                            foreach (string update in UpdQueue)
+                            mgPacket.GetCmd("DR").GetParamNumber(0, out int clientUpdCounter);
+                            int numUpdates = UpdCounter - clientUpdCounter;
+
+                            // Client ahead (server restarted), reload the PTL file
+                            if (numUpdates < 0)
                             {
-                                if (i >= clientUpdCounter)
-                                    builder.AddCommand("DC", i + 1).AddRaw(update);
-                                i++;
+                                IrcClient.Notice(from, new MgPacketBuilder(PacketType.Lobby).AddCommand("DO").Build());
+                                return;
                             }
-                            string ddResponse = builder.Build();
-                            IrcClient.Notice(from, ddResponse);
-                            Program.Log.Debug($"UPD Request ({clientUpdCounter})({numUpdates}): {ddResponse}.");
+                            // If client up to date, ignore
+                            if (numUpdates == 0)
+                                return;
+                            // If client is too far behind, reload the PTL file
+                            else if (numUpdates > 20)
+                            {
+                                string doResponse = new MgPacketBuilder(PacketType.Lobby).AddCommand("DO").Build();
+                                IrcClient.Notice(from, doResponse);
+                            }
+                            // Send all updates since sent client counter
+                            else
+                            {
+                                int i = UpdQueueStart;
+                                var builder = new MgPacketBuilder(PacketType.Lobby).AddCommand("DD").AddCommand("DN", numUpdates);
+                                foreach (string update in UpdQueue)
+                                {
+                                    if (i >= clientUpdCounter)
+                                        builder.AddCommand("DC", i + 1).AddRaw(update);
+                                    i++;
+                                }
+                                string ddResponse = builder.Build();
+                                IrcClient.Notice(from, ddResponse);
+                                Program.Log.Debug($"UPD Request ({clientUpdCounter})({numUpdates}): {ddResponse}.");
+                            }
+
                         }
-
                     }
-                }
-                // PTL Update, Player Clear
-                else if (lobbyPacket.HasCmd("PC"))
-                {
-                    // Find our removed player
-                    lobbyPacket.GetCmd("PC").GetParamId(0, out ulong playerId);
-                    MgPlayer player = Users.Where((e) => e.Id == playerId).FirstOrDefault();
-
-                    // Delete em
-                    if (player != null)
+                    // PTL Update, Player Clear
+                    else if (mgPacket.HasCmd("PC"))
                     {
-                        Users.Remove(player);
-                        PlayerDelete(player);
+                        // Find our removed player
+                        mgPacket.GetCmd("PC").GetParamId(0, out ulong playerId);
+                        if (playerId != SqCrypto.PolProDataToPolId(from, 0, 0))
+                        {
+                            Program.Log.Warn($"[{Name}] {from} tried to clear player {playerId:X16}");
+                            return;
+                        }
+                        MgPlayer player = Users.Where((e) => e.Id == playerId).FirstOrDefault();
+
+                        // Delete em
+                        if (player != null)
+                        {
+                            Users.Remove(player);
+                            PlayerDelete(player);
+                        }
                     }
-                }
-                // PTL Update, Player Update
-                else if (lobbyPacket.HasCmd("PD"))
-                {
-                    // Find our removed player
-                    MgPlayer fromPacket = lobbyPacket.GetCmd("PD").GetPlayer();
-                    MgPlayer playerToUpdate = Users.Where((e) => e.Id == fromPacket.Id).FirstOrDefault();
-                    if (playerToUpdate != null)
-                        playerToUpdate.Update(fromPacket);
-                    PlayerUpdate(fromPacket, playerToUpdate == null);
-                }
-                // PTL Update, Table Update - (THIS IS SEND BY THE TABLE SERVER)
-                else if (lobbyPacket.HasCmd("TD"))
-                {
-                    // Server sent us a table to update; relay to the room
-                    MgTable updatedTable = lobbyPacket.GetCmd("TD").GetTable();
-                    TableUpdate(updatedTable);
+                    // PTL Update, Player Update
+                    else if (mgPacket.HasCmd("PD"))
+                    {
+                        // Find our removed player
+                        MgPlayer fromPacket = mgPacket.GetCmd("PD").GetPlayer();
+                        MgPlayer playerToUpdate = Users.Where((e) => e.Id == fromPacket.Id).FirstOrDefault();
+                        if (playerToUpdate != null)
+                            playerToUpdate.Update(fromPacket);
+                        PlayerUpdate(fromPacket, playerToUpdate == null);
+                    }
+                    // PTL Update, Table Update - (THIS IS SEND BY THE TABLE SERVER)
+                    else if (mgPacket.HasCmd("TD"))
+                    {
+                        // Server sent us a table to update; relay to the room
+                        MgTable updatedTable = mgPacket.GetCmd("TD").GetTable();
+                        if (!IsOwnTable(from) || updatedTable.Id != SqCrypto.PolProDataToPolId(from, 0, 0))
+                        {
+                            Program.Log.Warn($"[{Name}] {from} sent an update for table {updatedTable.Id:X16}");
+                            return;
+                        }
+                        TableUpdate(updatedTable);
+                    }
                 }
             }
+        }
+
+        // TMrrrrNN, NN = 1..MaxTables
+        private bool IsOwnTable(string polProData)
+        {
+            string roomData = SqCrypto.PolIdToPolProData(Id);
+            if (polProData == null || polProData.Length != 8 || polProData[..6] != roomData[..6])
+                return false;
+            return int.TryParse(polProData[6..], NumberStyles.HexNumber, null, out int tableNum) && tableNum >= 1 && tableNum <= MaxTables;
         }
 
         public bool Init()
@@ -255,6 +298,11 @@ namespace Crystal.TetraMaster.Models
                 TableFile.InsertNewEntry(tableData);
             }
 
+            // Trade server entry
+            var tradeEntry = TableFileEntry.Create(TradeServer.CreateListing(TRADE_POLID));
+            var tradeData = MemoryMarshal.Cast<TableFileEntry, byte>(new ReadOnlySpan<TableFileEntry>(tradeEntry));
+            TableFile.InsertNewEntry(tradeData);
+
             // Write the updBuff start val
             PolFile file = PolFileSys.OpenFileDirect(Id, Volume, Domain, "b/g/PTL", out object fileLock);
             lock (fileLock)
@@ -269,11 +317,32 @@ namespace Crystal.TetraMaster.Models
             // Start IRC Client
             IrcClient.ConnectAndAuthenticate("127.0.0.1", MgConstants.MG_IRC_PORT);
             //IrcClient.JoinChannel(IrcChannel, channelName => Program.Log.Info($"[{Name}] joined {channelName}"));
+            PongTimer = new Timer(_ => CheckPongTimeouts(), null, PONG_CHECK_MS, PONG_CHECK_MS);
 
             for (int i = 0; i < Tables.Length; i++)
                 Tables[i].Init();
 
             return true;
+        }
+
+        private void CheckPongTimeouts()
+        {
+            try
+            {
+                lock (Users)
+                {
+                    List<MgPlayer> timedOut = Users.Where(e => e.DidTimeout(PONG_TIMEOUT_MS)).ToList();
+                    foreach (MgPlayer player in timedOut)
+                    {
+                        Program.Log.Info($"[{Name}] {player.Name} timed out");
+                        PlayerDelete(player);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Program.Log.Error(e);
+            }
         }
 
         public void PlayerUpdate(MgPlayer player, bool isNew)

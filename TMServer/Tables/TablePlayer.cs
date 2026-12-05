@@ -19,6 +19,8 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
+using System;
+
 namespace Crystal.TetraMaster.Tables
 {
     public class TablePlayer
@@ -29,6 +31,7 @@ namespace Crystal.TetraMaster.Tables
         public uint AverageRank;
         public uint Money;
         public uint VsRating;
+        private long LastPongTick;
 
         public TablePlayer(ulong id, uint gameId, string name, uint averageRank, uint money, uint vsRating)
         {
@@ -38,6 +41,17 @@ namespace Crystal.TetraMaster.Tables
             AverageRank = averageRank;
             Money = money;
             VsRating = vsRating;
+            PongUpdate();
+        }
+
+        public void PongUpdate()
+        {
+            LastPongTick = Environment.TickCount64;
+        }
+
+        public bool DidTimeout(long timeoutMs)
+        {
+            return Environment.TickCount64 - LastPongTick > timeoutMs;
         }
     }
 }
