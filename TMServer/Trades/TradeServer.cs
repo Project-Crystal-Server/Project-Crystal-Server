@@ -154,9 +154,8 @@ namespace Crystal.TetraMaster.Trades
             {
                 lock (Trades)
                 {
-                    long now = Environment.TickCount64;
                     foreach (Trade trade in Trades)
-                        trade.CheckPongTimeouts(now, PONG_TIMEOUT_MS);
+                        trade.CheckPongTimeouts(PONG_TIMEOUT_MS);
                     Trades.RemoveAll(e => e.IsOver);
                 }
             }

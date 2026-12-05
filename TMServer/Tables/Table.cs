@@ -475,7 +475,7 @@ namespace Crystal.TetraMaster.Tables
                         for (int i = 0; i < NumMembers; i++)
                         {
                             if (Members[i].Id == pongId)
-                                Members[i].LastPongTick = Environment.TickCount64;
+                                Members[i].PongUpdate();
                         }
                     }
                 }
@@ -663,7 +663,6 @@ namespace Crystal.TetraMaster.Tables
                 }
 
                 // Add Player and return Good Answer
-                player.LastPongTick = Environment.TickCount64;
                 Members[NumMembers] = player;
                 if (NumMembers++ == 0)
                     return 1; // Init table
@@ -722,11 +721,10 @@ namespace Crystal.TetraMaster.Tables
             {
                 lock (Members)
                 {
-                    long now = Environment.TickCount64;
                     List<TablePlayer> timedOut = new();
                     for (int i = 0; i < NumMembers; i++)
                     {
-                        if (now - Members[i].LastPongTick > PONG_TIMEOUT_MS)
+                        if (Members[i].DidTimeout(PONG_TIMEOUT_MS))
                             timedOut.Add(Members[i]);
                     }
 

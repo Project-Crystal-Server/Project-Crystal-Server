@@ -45,14 +45,24 @@ namespace Crystal.TetraMaster.Trades
             public readonly ulong Id;
             public readonly byte Index; // 0 initiator, 1 partner
             public readonly string Target;
-            public long LastPongTick;
+            private long LastPongTick;
 
             public Trader(ulong id, byte index)
             {
                 Id = id;
                 Index = index;
                 Target = SqCrypto.PolIdToPolProData(id);
+                PongUpdate();
+            }
+
+            public void PongUpdate()
+            {
                 LastPongTick = Environment.TickCount64;
+            }
+
+            public bool DidTimeout(long timeoutMs)
+            {
+                return Environment.TickCount64 - LastPongTick > timeoutMs;
             }
         }
 
@@ -98,9 +108,7 @@ namespace Crystal.TetraMaster.Trades
 
         public void Pong(ulong id)
         {
-            Trader trader = Find(id);
-            if (trader != null)
-                trader.LastPongTick = Environment.TickCount64;
+            Find(id)?.PongUpdate();
         }
 
         public void ReceivePacket(ulong fromId, TmPacket packet)
@@ -131,11 +139,11 @@ namespace Crystal.TetraMaster.Trades
             }
         }
 
-        public void CheckPongTimeouts(long now, int timeoutMs)
+        public void CheckPongTimeouts(int timeoutMs)
         {
             foreach (Trader trader in Traders)
             {
-                if (trader == null || now - trader.LastPongTick <= timeoutMs)
+                if (trader == null || !trader.DidTimeout(timeoutMs))
                     continue;
 
                 Program.Log.Info($"[Trade {TradeId}] {trader.Target} timed out");

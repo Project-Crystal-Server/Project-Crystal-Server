@@ -149,9 +149,7 @@ namespace Crystal.TetraMaster.Models
                     if (gamePacket.HasCommand("Pong"))
                     {
                         ulong pongId = SqCrypto.PolProDataToPolId(from, 0, 0);
-                        MgPlayer pongPlayer = Users.Find(e => e.Id == pongId);
-                        if (pongPlayer != null)
-                            pongPlayer.LastPongTick = Environment.TickCount64;
+                        Users.Find(e => e.Id == pongId)?.PongUpdate();
                     }
                     else
                         Program.Log.Debug($"[{Name}] Got msg: {data}");
@@ -333,8 +331,7 @@ namespace Crystal.TetraMaster.Models
             {
                 lock (Users)
                 {
-                    long now = Environment.TickCount64;
-                    List<MgPlayer> timedOut = Users.Where(e => now - e.LastPongTick > PONG_TIMEOUT_MS).ToList();
+                    List<MgPlayer> timedOut = Users.Where(e => e.DidTimeout(PONG_TIMEOUT_MS)).ToList();
                     foreach (MgPlayer player in timedOut)
                     {
                         Program.Log.Info($"[{Name}] {player.Name} timed out");
@@ -352,10 +349,7 @@ namespace Crystal.TetraMaster.Models
         {
             // Add player to the list
             if (isNew)
-            {
-                player.LastPongTick = Environment.TickCount64;
                 Users.Add(player);
-            }
 
             var playerEntry = PlayerFileEntry.Create(player);
             var data = MemoryMarshal.Cast<PlayerFileEntry, byte>(new ReadOnlySpan<PlayerFileEntry>(playerEntry));
