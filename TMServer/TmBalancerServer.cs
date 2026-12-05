@@ -51,6 +51,12 @@ namespace Crystal.TetraMaster
             PolProfileChannel.ConnectAndAuthenticate("127.0.0.1", MgConstants.MG_IRC_PORT);
         }
 
+        public void StopServer()
+        {
+            PolGameChannel.Disconnect();
+            PolProfileChannel.Disconnect();
+        }
+
         private void OnReceiveMessage(string from, string data)
         {
             MgPacket mgPacket = MgPacket.Parse(data);

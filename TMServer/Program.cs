@@ -22,11 +22,15 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 using Crystal.Common.MiniGame;
 using Crystal.Common.PolFileSystem;
 using Crystal.TetraMaster.Trades;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using NLog;
 using System;
 using System.IO;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Crystal.TetraMaster
 {
@@ -34,11 +38,7 @@ namespace Crystal.TetraMaster
     {
         public static readonly Logger Log = LogManager.GetCurrentClassLogger();
 
-        private static TmBalancerServer BalancerServer;
-        private static TmShopMenuServer ShopMenuServer;
-        private static TradeServer TradeServer;
-
-        static void Main(string[] args)
+        static async Task Main(string[] args)
         {
             // Setup Base DIR
             string baseDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
@@ -79,34 +79,19 @@ namespace Crystal.TetraMaster
 
             startBalancer = startShopMenuServer = startTradeServer = true;
 
-            // Start the servers. Requires a POLAuth instance running in minigame mode.
-            if (startBalancer)
-            {
-                BalancerServer = new TmBalancerServer();
-                BalancerServer.StartServer();
-            }
+            // Setup the servers. Requires a POLAuth instance running in minigame mode.
+            TmBalancerServer balancerServer = startBalancer ? new TmBalancerServer() : null;
+            TmShopMenuServer shopMenuServer = startShopMenuServer ? new TmShopMenuServer(TmConstants.SHOPMENU_POLID, TmConstants.SHOPMENU_DOMAIN, TmConstants.SHOPMENU_VOLUME) : null;
+            TradeServer tradeServer = startTradeServer ? new TradeServer(TmConstants.TRADE_POLID) : null;
 
-            if (startShopMenuServer)
-            {
-                ShopMenuServer = new TmShopMenuServer(TmConstants.SHOPMENU_POLID, TmConstants.SHOPMENU_DOMAIN, TmConstants.SHOPMENU_VOLUME);
-                ShopMenuServer.StartServer();
-            }
-
-            if (startTradeServer)
-            {
-                TradeServer = new TradeServer(TmConstants.TRADE_POLID);
-                TradeServer.StartServer();
-            }
-
-            // Command line loop
-            while (true)
-            {
-                string command = Console.ReadLine();
-                if (command.Equals("clear"))
-                    Console.Clear();
-
-                Thread.Sleep(500);
-            }
+            // Setup Service
+            var builder = Host.CreateApplicationBuilder(args);
+            builder.Logging.ClearProviders();
+            builder.Services.AddSystemd();
+            builder.Services.AddWindowsService();
+            builder.Services.AddHostedService(_ => new TmServerWorker(balancerServer, shopMenuServer, tradeServer));
+            var host = builder.Build();
+            await host.RunAsync();
         }
 
         static TetraMasterConfig LoadConfig(string[] args)
@@ -171,6 +156,48 @@ namespace Crystal.TetraMaster
                         break;
                 }
             }
+        }
+    }
+
+    internal class TmServerWorker(TmBalancerServer balancer, TmShopMenuServer shopMenu, TradeServer trade) : BackgroundService
+    {
+        private readonly TmBalancerServer BalancerServer = balancer;
+        private readonly TmShopMenuServer ShopMenuServer = shopMenu;
+        private readonly TradeServer TradeServer = trade;
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            await Task.Yield();
+            try
+            {
+                BalancerServer?.StartServer();
+                ShopMenuServer?.StartServer();
+                TradeServer?.StartServer();
+            }
+            catch (ApplicationException e)
+            {
+                Console.ForegroundColor = ConsoleColor.DarkRed;
+                Program.Log.Error($"Failed to start server: {e.Message}");
+                Console.ForegroundColor = ConsoleColor.Gray;
+                throw;
+            }
+            await Task.Delay(Timeout.Infinite, stoppingToken);
+        }
+
+        public override async Task StopAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                Program.Log.Info("Stopping servers...");
+                BalancerServer?.StopServer();
+                ShopMenuServer?.StopServer();
+                TradeServer?.StopServer();
+            }
+            catch (Exception ex)
+            {
+                Program.Log.Debug($"Error stopping server: {ex.Message}");
+            }
+            await base.StopAsync(cancellationToken);
         }
     }
 }

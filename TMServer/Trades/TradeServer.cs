@@ -71,6 +71,12 @@ namespace Crystal.TetraMaster.Trades
             PongTimer = new Timer(_ => CheckPongTimeouts(), null, PONG_CHECK_MS, PONG_CHECK_MS);
         }
 
+        public void StopServer()
+        {
+            PongTimer?.Dispose();
+            IrcClient.Disconnect();
+        }
+
         private void OnReceiveMsg(string from, string data)
         {
             MgPacket mgPacket = MgPacket.Parse(data);

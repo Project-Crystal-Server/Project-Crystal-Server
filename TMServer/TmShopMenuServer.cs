@@ -68,6 +68,11 @@ namespace Crystal.TetraMaster
             return true;
         }
 
+        public void StopServer()
+        {
+            PolShopMenuChannel.Disconnect();
+        }
+
         private void OnReceiveMessage(string from, string data)
         {
             MgPacket mgPacket = MgPacket.Parse(data);

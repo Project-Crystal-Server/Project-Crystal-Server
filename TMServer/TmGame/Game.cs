@@ -87,6 +87,7 @@ namespace Crystal.TetraMaster.TmGame
                 GameThread = new(new ThreadStart(ComGameLoop));
             else
                 GameThread = new(new ThreadStart(GameLoop));
+            GameThread.IsBackground = true;
             GameThread.Start();
         }
 
