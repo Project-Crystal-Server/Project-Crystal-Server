@@ -254,13 +254,10 @@ namespace Crystal.POLAuth.DataObjects.Irc
                     IrcReplies.Notice(this, Server.ServerName, NickName, loginNotify.GetBase64());
                     return;
                 }
-                else
-                    IrcReplies.AdminError(this, 0xC9);
-                return;
             }
 
-            // If we got here, auth failed            
-            IrcReplies.Kick(this, Server.ServerName);            
+            // If we got here, auth failed     
+            IrcReplies.AdminError(this, 0xC9);
         }
 
         public void SendLine(string message, bool encryptMessage = true)
