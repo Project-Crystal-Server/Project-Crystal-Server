@@ -19,6 +19,7 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
+using Crystal.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -105,7 +106,9 @@ namespace Crystal.POLPatch
             Console.ForegroundColor = ConsoleColor.Cyan;
             Log.Info("=============================");
             Log.Info("Project Crystal: Patch Server");
+            Log.Info($"Build {BuildInfo.Summary}");
             Log.Info("=============================");
+            Console.ForegroundColor = ConsoleColor.Gray;
 
             PolPatchConfig config;
             try

@@ -19,6 +19,7 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
+using Crystal.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -61,6 +62,7 @@ namespace Crystal.POLAuth
             Console.ForegroundColor = ConsoleColor.Cyan;
             Log.Info("======================================");
             Log.Info("Project Crystal: Authentication Server");
+            Log.Info($"Build {BuildInfo.Summary}");
             Log.Info("======================================");
             Console.ForegroundColor = ConsoleColor.Gray;
 

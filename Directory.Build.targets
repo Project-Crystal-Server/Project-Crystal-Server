@@ -1,0 +1,10 @@
+<Project>
+
+  <!-- Bakes the git branch into every assembly, BuildInfo.cs reads it. The SDK already does this for the commit. -->
+  <Target Name="AddBuildBranch" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="InitializeSourceControlInformation">
+    <ItemGroup Condition="'$(SourceBranchName)' != ''">
+      <AssemblyMetadata Include="BuildBranch" Value="$(SourceBranchName.Replace('refs/heads/', ''))" />
+    </ItemGroup>
+  </Target>
+
+</Project>

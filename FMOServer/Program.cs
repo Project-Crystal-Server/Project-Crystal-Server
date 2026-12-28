@@ -60,9 +60,12 @@ namespace Crystal.FrontMissionOnline
 
             Program.Log.Info("\n"+Utils.ByteArrayToHex(pktBuff.ToArray()));
 
+            Console.ForegroundColor = ConsoleColor.Cyan;
             Log.Info("======================================");
             Log.Info("Front Mission Online Server");
+            Log.Info($"Build {BuildInfo.Summary}");
             Log.Info("======================================");
+            Console.ForegroundColor = ConsoleColor.Gray;
 
             System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
 
