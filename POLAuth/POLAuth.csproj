@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>Crystal.POLAuth</RootNamespace>
     <OutputPath>$(SolutionDir)\Build\$(Configuration)\POLAuth\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -46,9 +46,9 @@
 
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="11.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.0" />
-    <PackageReference Include="MySqlConnector" Version="3.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.1" />
+    <PackageReference Include="MySqlConnector" Version="3.1.0" />
     <PackageReference Include="NLog" Version="6.2.2" />
   </ItemGroup>
 

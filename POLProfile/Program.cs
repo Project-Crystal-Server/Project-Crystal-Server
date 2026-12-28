@@ -19,6 +19,7 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
+using Crystal.Common;
 using Crystal.POLProfile.PolDb;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -52,6 +53,7 @@ namespace Crystal.POLProfile
             Console.ForegroundColor = ConsoleColor.Cyan;
             Log.Info("===============================");
             Log.Info("Project Crystal: Profile Server");
+            Log.Info($"Build {BuildInfo.Summary}");
             Log.Info("===============================");
             Console.ForegroundColor = ConsoleColor.Gray;
 

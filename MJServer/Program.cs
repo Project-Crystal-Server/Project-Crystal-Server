@@ -60,10 +60,12 @@ namespace Crystal.Mahjong
 
             Mg.MjKey(MjConstants.POLID_BALANCER);
 
-            Log.Info("=======================");
-            Log.Info("Jangho (Mahjong) Server");
-            Log.Info("=======================");
-            
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Log.Info("=============================");
+            Log.Info("Janghourou (Mahjong) Server");
+            Log.Info($"Build {BuildInfo.Summary}");
+            Log.Info("=============================");
+            Console.ForegroundColor = ConsoleColor.Gray;            
 
             MjServer server = new MjServer();
             server.StartServer();

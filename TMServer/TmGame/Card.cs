@@ -31,6 +31,6 @@ namespace Crystal.TetraMaster.TmGame
         public byte Unknown;
         public byte Directions;
         public ushort DeckPosition;
-        private ushort Reserved;
+        private readonly ushort Reserved;
     }
 }

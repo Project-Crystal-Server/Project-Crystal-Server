@@ -34,8 +34,8 @@ namespace Crystal.FrontMissionOnline
         public readonly string ServerIp;
         public readonly ushort ServerPort;
         private bool IsAlive = false;
-        private Socket? ServerSocket;
-        private Thread? ServerLoopThread;
+        private Socket ServerSocket;
+        private Thread ServerLoopThread;
 
         private readonly Dictionary<Socket, Client> Clients = new();
         readonly PacketProcessor PacketProcessor;
@@ -185,8 +185,8 @@ namespace Crystal.FrontMissionOnline
 
         private void AcceptCallback(IAsyncResult result)
         {
-            Socket? serverSocket = result.AsyncState as Socket;
-            Socket? s = serverSocket!.EndAccept(result);
+            Socket serverSocket = result.AsyncState as Socket;
+            Socket s = serverSocket!.EndAccept(result);
             Client client = new(this, s);
 
             if (!Clients.ContainsKey(s))

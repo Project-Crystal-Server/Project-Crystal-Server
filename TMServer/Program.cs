@@ -19,6 +19,7 @@ along with Project Crystal Server. If not, see <https://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
+using Crystal.Common;
 using Crystal.Common.MiniGame;
 using Crystal.Common.PolFileSystem;
 using Crystal.TetraMaster.Trades;
@@ -50,9 +51,12 @@ namespace Crystal.TetraMaster
             using var nlogReader = new StreamReader(nlogStream);
             LogManager.Configuration = new NLog.Config.XmlLoggingConfiguration(nlogReader, null);
 
-            Log.Info("===================");
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Log.Info("=============================");
             Log.Info("Tetra Master Server");
-            Log.Info("===================");
+            Log.Info($"Build {BuildInfo.Summary}");
+            Log.Info("=============================");
+            Console.ForegroundColor = ConsoleColor.Gray;
 
             Mg.Init("TM0");
 

@@ -105,7 +105,7 @@ namespace Crystal.Mahjong
                     };
 
                     byte[] lnDvAckBytes = new byte[GetLnDvAck.SIZE];
-                    MemoryMarshal.Write(lnDvAckBytes, ref lnDvAck);
+                    MemoryMarshal.Write(lnDvAckBytes, in lnDvAck);
 
                     MjPacket responsePkt = new(
                         source: 0, 
@@ -123,7 +123,7 @@ namespace Crystal.Mahjong
                         Answer = 1
                     };
                     byte[] checkSaveDataAckBytes = new byte[GetCheckSaveDataAck.SIZE];
-                    MemoryMarshal.Write(checkSaveDataAckBytes, ref checkSaveDataAck);
+                    MemoryMarshal.Write(checkSaveDataAckBytes, in checkSaveDataAck);
 
                     MjPacket responsePkt = new(
                         source: 0,
@@ -144,7 +144,7 @@ namespace Crystal.Mahjong
                         Unk = "TEEEEEST"
                     };
                     byte[] isEventAckBytes = new byte[IsEventAck.SIZE];
-                    MemoryMarshal.Write(isEventAckBytes, ref isEventAck);
+                    MemoryMarshal.Write(isEventAckBytes, in isEventAck);
 
                     MjPacket responsePkt = new(
                         0,

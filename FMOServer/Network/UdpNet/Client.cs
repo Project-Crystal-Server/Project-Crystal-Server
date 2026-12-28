@@ -39,7 +39,7 @@ namespace Crystal.FrontMissionOnline.Network.UdpNet
         ushort ClientAckSequence;
         readonly Socket UdpSocket = socket;
         BlowfishContext BFCtx = blowCtx;
-        EndPoint? SenderEP;
+        EndPoint SenderEP;
 
         Queue<UdpCommand> QueuedCommands = new Queue<UdpCommand>();
 
@@ -63,7 +63,7 @@ namespace Crystal.FrontMissionOnline.Network.UdpNet
 
             ushort ackCount = commands.Header.StartSeq;
 
-            while ((cmdID = commands.GetNextCommand(out byte[]? cmdData)) != 0)
+            while ((cmdID = commands.GetNextCommand(out byte[] cmdData)) != 0)
             {
                 if (cmdData == null)
                     continue;

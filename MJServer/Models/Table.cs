@@ -144,7 +144,7 @@ namespace Crystal.Mahjong.Models
                             resultData = 1
                         };
                         byte[] reserveAckBytes = new byte[ReserveAck.SIZE];
-                        MemoryMarshal.Write(reserveAckBytes, ref reserveAck);
+                        MemoryMarshal.Write(reserveAckBytes, in reserveAck);
                         MjPacket responsePkt = new(
                             0,
                             target: Mg.CryptPolId(SqCrypto.PolProDataToPolId(from, 0, 0)),
@@ -165,7 +165,7 @@ namespace Crystal.Mahjong.Models
                             resultData = 1
                         };
                         byte[] reserveAckBytes2 = new byte[ReserveAck.SIZE];
-                        MemoryMarshal.Write(reserveAckBytes2, ref reserveAck2);
+                        MemoryMarshal.Write(reserveAckBytes2, in reserveAck2);
 
 
                         MjPacket responsePkt3 = new(
@@ -185,7 +185,7 @@ namespace Crystal.Mahjong.Models
                             Result = 1
                         };
                         byte[] masterCmdAckBytes = new byte[MasterCmdAck.SIZE];
-                        MemoryMarshal.Write(masterCmdAckBytes, ref masterCmdAck);
+                        MemoryMarshal.Write(masterCmdAckBytes, in masterCmdAck);
 
                         MjPacket responsePkt2 = new(
                             0,

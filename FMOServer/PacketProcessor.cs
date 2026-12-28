@@ -50,14 +50,14 @@ namespace Crystal.FrontMissionOnline
                     if (Server.ServerPort == 61300)
                     {
                         SqCrypto.DecryptAuthPassword(payload, out byte[] authHash, out uint ip, out ushort port);
-                        byte[]? encryptionKey = Database.GetPlayonlineRandomValue(authHash);
+                        byte[] encryptionKey = Database.GetPlayonlineRandomValue(authHash);
                         uint newId = SessionIdCounter++;
                         Database.CreateGameSession(newId, encryptionKey);
 
                         Program.Log.Info($"Set encryption key to: {BitConverter.ToString(encryptionKey).Replace("-", "")}");
 
                         data = File.ReadAllBytes("./322_61300");
-                        MemoryMarshal.Write(data.AsSpan()[0xC..], ref newId);
+                        MemoryMarshal.Write(data.AsSpan()[0xC..], in newId);
                         client.SendPacket(0x322, sessionId, data);
                     }
                     break;
@@ -83,8 +83,8 @@ namespace Crystal.FrontMissionOnline
                         uint sTime = (uint)(unixTimestamp / 1000);
                         uint msTime = (uint)((unixTimestamp % 1000) * 1000);
 
-                        MemoryMarshal.Write(data, ref sTime);
-                        MemoryMarshal.Write(data.AsSpan()[4..], ref msTime);
+                        MemoryMarshal.Write(data, in sTime);
+                        MemoryMarshal.Write(data.AsSpan()[4..], in msTime);
                         client.SendPacket(0x13C, sessionId, data);
                         break;
                     }
@@ -98,10 +98,10 @@ namespace Crystal.FrontMissionOnline
                         uint lagSTime = sTime;
                         uint lagMsTime = msTime;
 
-                        MemoryMarshal.Write(data, ref sTime);
-                        MemoryMarshal.Write(data.AsSpan()[0x4..], ref msTime);
-                        MemoryMarshal.Write(data.AsSpan()[0x8..], ref lagSTime);
-                        MemoryMarshal.Write(data.AsSpan()[0xC..], ref lagMsTime);
+                        MemoryMarshal.Write(data, in sTime);
+                        MemoryMarshal.Write(data.AsSpan()[0x4..], in msTime);
+                        MemoryMarshal.Write(data.AsSpan()[0x8..], in lagSTime);
+                        MemoryMarshal.Write(data.AsSpan()[0xC..], in lagMsTime);
 
                         client.SendPacket(0x199, sessionId, data);
                         break;

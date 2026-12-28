@@ -76,7 +76,7 @@ namespace Crystal.Mahjong.Models
                 GameData = GameData,
                 IrcHost = IrcHost
             };
-            ReadOnlySpan<byte> data = MemoryMarshal.Cast<ZoneFileEntry, byte>(new ReadOnlySpan<ZoneFileEntry>(zoneEntry));
+            ReadOnlySpan<byte> data = MemoryMarshal.AsBytes(new ReadOnlySpan<ZoneFileEntry>(in zoneEntry));
             ZoneListFile.InsertNewEntryAtPosition(FileIndex, data);
 
             // Init the room list file for this zone
@@ -105,7 +105,7 @@ namespace Crystal.Mahjong.Models
                 UnkRequired = 1
             };
 
-            ReadOnlySpan<byte> data = MemoryMarshal.Cast<ZoneFileEntry, byte>(new ReadOnlySpan<ZoneFileEntry>(zoneEntry));
+            ReadOnlySpan<byte> data = MemoryMarshal.AsBytes(new ReadOnlySpan<ZoneFileEntry>(in zoneEntry));
             ZoneListFile.UpdateEntryAtPosition(FileIndex, data);
         }
     }

@@ -37,8 +37,8 @@ namespace Crystal.FrontMissionOnline
         private Socket Socket;
         private bool Disconnected = false;
         private Server Server;
-        private FmoCrypto? SendEncryption = null;
-        private FmoCrypto? ReceiveEncryption = null;
+        private FmoCrypto SendEncryption = null;
+        private FmoCrypto ReceiveEncryption = null;
         private string IpAddress;
         private int Port;
 
@@ -115,7 +115,7 @@ namespace Crystal.FrontMissionOnline
             get => SendEncryption != null;
         }
 
-        public int SendPacket(ushort commandId, uint sessionId, byte[]? data = null, ushort errorId = 0, bool isEncrypted = true)
+        public int SendPacket(ushort commandId, uint sessionId, byte[] data = null, ushort errorId = 0, bool isEncrypted = true)
         {
             byte[] pktBytes = MakePacket(commandId: commandId,
                                          sessionId: sessionId,
@@ -150,7 +150,7 @@ namespace Crystal.FrontMissionOnline
 
         public int GetPacket(out ushort outCommandId, out uint outSessionId, out byte[] outData, out bool outChecksumValid)
         {
-            int bytesParsed = ParsePacket(ReceiveBuffer, ReceiveParsed, ReceiveLength, out ushort commandId, out uint sessionId, out byte[]? data, out bool checksumValid);
+            int bytesParsed = ParsePacket(ReceiveBuffer, ReceiveParsed, ReceiveLength, out ushort commandId, out uint sessionId, out byte[] data, out bool checksumValid);
             ReceiveParsed += bytesParsed;
             outCommandId = commandId;
             outSessionId = sessionId;
@@ -196,7 +196,7 @@ namespace Crystal.FrontMissionOnline
 
             // Get the header
             var castedSpan = MemoryMarshal.Cast<byte, PacketHeader>(pktSpan);
-            if (castedSpan == null || castedSpan.Length == 0)
+            if (castedSpan.IsEmpty)
                 return 0;
             PacketHeader header = castedSpan[0];
             
@@ -221,7 +221,7 @@ namespace Crystal.FrontMissionOnline
             return header.Size;
         }
 
-        private byte[] MakePacket(ushort commandId, uint sessionId, byte[]? data, ushort errorId = 0, bool plaintext = false, bool doChecksum = false)
+        private byte[] MakePacket(ushort commandId, uint sessionId, byte[] data, ushort errorId = 0, bool plaintext = false, bool doChecksum = false)
         {
             // Init header
             PacketHeader header = new()
@@ -237,7 +237,7 @@ namespace Crystal.FrontMissionOnline
 
             byte[] packet = new byte[header.Size];
             Span<byte> packetSpan = new(packet);
-            MemoryMarshal.Write(packetSpan, ref header);
+            MemoryMarshal.Write(packetSpan, in header);
             data?.AsSpan().CopyTo(packetSpan[PacketHeader.SIZE..]);
 
             // Calc checksum
@@ -247,7 +247,7 @@ namespace Crystal.FrontMissionOnline
                 for (int i = 0; i < packet.Length; i++)
                     checksum += packet[i];
                 header.Checksum = checksum;
-                MemoryMarshal.Write(packetSpan, ref header);
+                MemoryMarshal.Write(packetSpan, in header);
             }
 
             // Encrypt

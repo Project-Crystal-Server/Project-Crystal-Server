@@ -73,7 +73,7 @@ namespace Crystal.Mahjong.Packets
         public string ToIrcStr()
         {
             byte[] pktBytes = new byte[Header.Size];
-            MemoryMarshal.Write(pktBytes, ref Header);
+            MemoryMarshal.Write(pktBytes, in Header);
             Data.AsSpan().CopyTo(pktBytes.AsSpan()[MjPacketHeader.SIZE..]);
 
             int strSize = MjUtils.MjsPktToStrSize(pktBytes.Length);

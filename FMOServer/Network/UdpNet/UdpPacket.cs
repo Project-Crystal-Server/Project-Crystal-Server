@@ -43,9 +43,9 @@ namespace Crystal.FrontMissionOnline.Network.UdpNet
         private int BufferLength;
         private int BytesRead;
 
-        public static UdpPacket? Process(BlowfishContext ctx, Span<byte> inBuff, int inSize)
+        public static UdpPacket Process(BlowfishContext ctx, Span<byte> inBuff, int inSize)
         {
-            if (VerifyPacket(ctx, inBuff, inSize, out UdpPacketHeader header, out byte[]? commandBuff, out int commandLength))
+            if (VerifyPacket(ctx, inBuff, inSize, out UdpPacketHeader header, out byte[] commandBuff, out int commandLength))
                 return new UdpPacket(header, commandBuff, commandLength);
             return null;
         }
@@ -57,7 +57,7 @@ namespace Crystal.FrontMissionOnline.Network.UdpNet
             BufferLength = commandLength;
         }
 
-        public uint GetNextCommand(out byte[]? data)
+        public uint GetNextCommand(out byte[] data)
         {
             if (CommandBuff.Length == 0)
             {
@@ -72,7 +72,7 @@ namespace Crystal.FrontMissionOnline.Network.UdpNet
             return header.CommandID;
         }
 
-        unsafe static bool VerifyPacket(BlowfishContext ctx, Span<byte> inBuff, int inSize, out UdpPacketHeader header, out byte[]? firstCommandOut, out int lengthOut)
+        unsafe static bool VerifyPacket(BlowfishContext ctx, Span<byte> inBuff, int inSize, out UdpPacketHeader header, out byte[] firstCommandOut, out int lengthOut)
         {
             header = MemoryMarshal.Cast<byte, UdpPacketHeader>(inBuff)[0];
             firstCommandOut = null;
