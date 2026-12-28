@@ -17,7 +17,7 @@ exit /b 0
 :publish
 echo.
 echo ======= Publishing %1 (%RID%) =======
-dotnet publish "%~dp0%1\%1.csproj" -c Release -r %RID% --self-contained true -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -o "%OUT%\%2"
+dotnet publish "%~dp0%1\%1.csproj" -c Release -r %RID% --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -o "%OUT%\%2"
 exit /b %errorlevel%
 
 :failed
