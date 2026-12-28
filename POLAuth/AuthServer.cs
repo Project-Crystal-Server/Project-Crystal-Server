@@ -60,7 +60,7 @@ namespace Crystal.POLAuth
         // PolPro
         public readonly string PolProId;
         public readonly string PolProPassword;
-        public readonly string? PolProIpAddress;
+        public readonly string PolProIpAddress;
         private Client PolProNotifyClient;
 
         // Other

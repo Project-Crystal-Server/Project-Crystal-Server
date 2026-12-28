@@ -72,7 +72,7 @@ namespace Crystal.FrontMissionOnline
 
             Server server = new Server("0.0.0.0", serverPort);
             server.StartServer();
-            MapServer? mapServer = null;
+            MapServer mapServer = null;
 
             if (args.Length == 2 && args[1].Equals("M"))
             {
@@ -83,7 +83,7 @@ namespace Crystal.FrontMissionOnline
 
             while (true)
             {
-                string? command = Console.ReadLine();
+                string command = Console.ReadLine();
                 string[] cArgs = command!.Split(" ");
                 if (command.StartsWith("send") && cArgs.Length >= 3)
                 {

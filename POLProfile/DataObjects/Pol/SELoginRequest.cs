@@ -27,7 +27,7 @@ namespace Crystal.POLProfile.DataObjects.Pol
 
     public unsafe struct SELoginRequest
     {
-        private byte HasOtpByte;
+        private readonly byte HasOtpByte;
         private fixed byte UsernameBuff[0x11];
         private fixed byte OneTimePwdBuff[0xE];
         public fixed byte PwdHashBuff[0x14];

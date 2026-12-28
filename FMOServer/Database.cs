@@ -33,7 +33,7 @@ namespace Crystal.FrontMissionOnline
         const string USERNAME = "root";
         const string PASSWORD = "";
 
-        public static byte[]? GetPlayonlineRandomValue(byte[] authHash)
+        public static byte[] GetPlayonlineRandomValue(byte[] authHash)
         {
             using MySqlConnection conn = new(String.Format("Server={0}; Port={1}; Database={2}; UID={3}; Password={4}", HOST, PORT, DB_NAME_POL, USERNAME, PASSWORD));
             try

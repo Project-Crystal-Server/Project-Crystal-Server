@@ -220,7 +220,7 @@ namespace Crystal.Mahjong.Models
                 GameData = GameData,
                 IrcChannel = IrcChannel
             };
-            ReadOnlySpan<byte> data = MemoryMarshal.Cast<RoomFileEntry, byte>(new ReadOnlySpan<RoomFileEntry>(roomEntry));
+            ReadOnlySpan<byte> data = MemoryMarshal.AsBytes(new ReadOnlySpan<RoomFileEntry>(in roomEntry));
             RoomListFile.InsertNewEntry(data);
 
             // Init the PTL file that stores Player + Table data. File is access is split across these two
@@ -234,7 +234,7 @@ namespace Crystal.Mahjong.Models
             {
                 Table table = Tables[i];
                 var tableEntry = TableFileEntry.Create(table.GetMgTable());
-                var tableData = MemoryMarshal.Cast<TableFileEntry, byte>(new ReadOnlySpan<TableFileEntry>(tableEntry));
+                var tableData = MemoryMarshal.AsBytes(new ReadOnlySpan<TableFileEntry>(in tableEntry));
                 TableFile.InsertNewEntry(tableData);
             }
 
@@ -265,7 +265,7 @@ namespace Crystal.Mahjong.Models
                 Users.Add(player);
 
             var playerEntry = PlayerFileEntry.Create(player);
-            var data = MemoryMarshal.Cast<PlayerFileEntry, byte>(new ReadOnlySpan<PlayerFileEntry>(playerEntry));
+            var data = MemoryMarshal.AsBytes(new ReadOnlySpan<PlayerFileEntry>(in playerEntry));
             if (isNew)
                 PlayerFile.InsertNewEntry(data);
             else
@@ -297,7 +297,7 @@ namespace Crystal.Mahjong.Models
         {
             // Update file entry
             var tableEntry = TableFileEntry.Create(table);
-            var data = MemoryMarshal.Cast<TableFileEntry, byte>(new ReadOnlySpan<TableFileEntry>(tableEntry));
+            var data = MemoryMarshal.AsBytes(new ReadOnlySpan<TableFileEntry>(in tableEntry));
             TableFile.UpdateEntryWithId(table.Id, data);
 
             // Add to the update list
@@ -352,7 +352,7 @@ namespace Crystal.Mahjong.Models
                 GameData = GameData,
                 IrcChannel = IrcChannel
             };
-            ReadOnlySpan<byte> data = MemoryMarshal.Cast<RoomFileEntry, byte>(new ReadOnlySpan<RoomFileEntry>(roomEntry));
+            ReadOnlySpan<byte> data = MemoryMarshal.AsBytes(new ReadOnlySpan<RoomFileEntry>(in roomEntry));
             RoomListFile.UpdateEntryWithId(Id, data);
 
             // Tell the zone to do the same

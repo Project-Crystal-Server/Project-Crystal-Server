@@ -41,8 +41,8 @@ namespace Crystal.FrontMissionOnline
         public readonly string ServerIp;
         public readonly ushort ServerPort;
         private bool IsAlive = false;
-        private Socket? ServerSocket;
-        private Thread? ServerLoopThread;
+        private Socket ServerSocket;
+        private Thread ServerLoopThread;
 
         Dictionary<uint, Network.UdpNet.Client> ConnectedClients = new();
 
@@ -122,7 +122,7 @@ namespace Crystal.FrontMissionOnline
                         break;
                 } while (i < 500);
 
-                UdpPacket? packet = UdpPacket.Process(blowfishCtx, buffer.AsSpan(), bytesReceived);
+                UdpPacket packet = UdpPacket.Process(blowfishCtx, buffer.AsSpan(), bytesReceived);
                 if (packet != null)
                 {
                     //Console.WriteLine($"Got PACKET - SeqStart: {packet.Header.StartSeq}, SeqEnd: {packet.Header.EndSeq}\n");

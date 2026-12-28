@@ -78,7 +78,7 @@ namespace Crystal.TetraMaster.Models
                 RoomNum = FileIndex,
                 GameData = StaticAsciiData
             };
-            ReadOnlySpan<byte> data = MemoryMarshal.Cast<ZoneFileEntry, byte>(new ReadOnlySpan<ZoneFileEntry>(zoneEntry));
+            ReadOnlySpan<byte> data = MemoryMarshal.AsBytes(new ReadOnlySpan<ZoneFileEntry>(in zoneEntry));
             ZoneListFile.InsertNewEntryAtPosition(FileIndex, data);
 
             // Init the room list file for this zone
@@ -108,7 +108,7 @@ namespace Crystal.TetraMaster.Models
                 GameData = StaticAsciiData
             };
 
-            ReadOnlySpan<byte> data = MemoryMarshal.Cast<ZoneFileEntry, byte>(new ReadOnlySpan<ZoneFileEntry>(zoneEntry));
+            ReadOnlySpan<byte> data = MemoryMarshal.AsBytes(new ReadOnlySpan<ZoneFileEntry>(in zoneEntry));
             ZoneListFile.UpdateEntryAtPosition(FileIndex, data);
         }
     }
