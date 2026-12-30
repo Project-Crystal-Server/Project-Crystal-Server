@@ -100,7 +100,6 @@ namespace Crystal.POLProfile.PolDb
                     MySqlCommand cmd = new MySqlCommand(dbTable.GetSelectQuery(polProData, where), conn);
                     using MySqlDataReader reader = cmd.ExecuteReader();
                     results = dbTable.ReadResults(reader, out numResults);
-                    Program.Log.Info(Utils.ByteArrayToHex(results));
                 }
                 catch (MySqlException e)
                 {

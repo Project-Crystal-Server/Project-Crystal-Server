@@ -41,6 +41,9 @@ namespace Crystal.Mahjong
             using var nlogStream = typeof(Program).Assembly.GetManifestResourceStream("Crystal.Mahjong.NLog.config");
             using var nlogReader = new StreamReader(nlogStream);
             LogManager.Configuration = new NLog.Config.XmlLoggingConfiguration(nlogReader, null);
+#if !DEBUG
+            LogManager.GlobalThreshold = NLog.LogLevel.Info;
+#endif
 
             Mg.Init("MJS");
             ulong test2 = Mg.MjKey(0x5B01E336D27B5003);

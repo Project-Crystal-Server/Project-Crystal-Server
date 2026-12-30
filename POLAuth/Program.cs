@@ -50,6 +50,9 @@ namespace Crystal.POLAuth
             using var nlogStream = typeof(Program).Assembly.GetManifestResourceStream("Crystal.POLAuth.NLog.config");
             using var nlogReader = new StreamReader(nlogStream);
             LogManager.Configuration = new NLog.Config.XmlLoggingConfiguration(nlogReader, null);
+#if !DEBUG
+            LogManager.GlobalThreshold = NLog.LogLevel.Info;
+#endif
 
             // Sending command to polauth in service mode
             if (args.Length >= 2 && args[0].Equals("--control"))

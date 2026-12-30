@@ -168,8 +168,10 @@ namespace Crystal.POLProfile
                 Array.Copy(checksumBytes, 0, checksumObj, checksumObj.Length - 4, 4);
             }
 
+#if DEBUG
             if (checksumObj != null)
                 Program.Log.Debug($"Sending Object:\n{Utils.ByteArrayToHex(checksumObj)}");
+#endif
 
             //Encrypt
             if (CurrentPhase != ClientState.NewConnection)
@@ -196,8 +198,6 @@ namespace Crystal.POLProfile
                 binWriter.Seek(0x14, SeekOrigin.Begin);
                 binWriter.Write((UInt32)currentTime);
             }
-            if (data != null)
-                Program.Log.Debug($"Sending Data:\n{Utils.ByteArrayToHex(data)}");
 
             ClientSocket.Send(data);
         }

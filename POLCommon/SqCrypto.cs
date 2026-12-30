@@ -830,7 +830,6 @@ namespace Crystal.Common
             }
 
             MD5Hash md5 = new();
-            Console.WriteLine(BitConverter.ToString(workBuff));
             md5.BlockUpdate(workBuff, 0, 0x1C);
             md5.DoFinal(md5Result, 0, false);
 

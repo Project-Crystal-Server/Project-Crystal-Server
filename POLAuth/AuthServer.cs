@@ -295,7 +295,7 @@ namespace Crystal.POLAuth
                     }
                     catch (Exception e)
                     {
-                        Program.Log.Trace(e, "Unhandled error processing an IRC client");
+                        Program.Log.Error($"Unhandled error processing an IRC client: {e}");
                         socketsToRemove.Add(s);
                     }
                 }
@@ -351,7 +351,7 @@ namespace Crystal.POLAuth
               }
               catch (Exception loopEx)
               {
-                  Program.Log.Trace(loopEx, "Unhandled error in MainLoop iteration; continuing.");
+                  Program.Log.Error($"Unhandled error in MainLoop iteration; continuing: {loopEx}");
               }
             }
 

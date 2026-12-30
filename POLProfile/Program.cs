@@ -49,6 +49,9 @@ namespace Crystal.POLProfile
             using var nlogStream = typeof(Program).Assembly.GetManifestResourceStream("Crystal.POLProfile.NLog.config");
             using var nlogReader = new StreamReader(nlogStream);
             LogManager.Configuration = new NLog.Config.XmlLoggingConfiguration(nlogReader, null);
+#if !DEBUG
+            LogManager.GlobalThreshold = NLog.LogLevel.Info;
+#endif
 
             Console.ForegroundColor = ConsoleColor.Cyan;
             Log.Info("===============================");

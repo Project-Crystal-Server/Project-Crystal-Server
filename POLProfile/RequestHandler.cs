@@ -195,7 +195,6 @@ namespace Crystal.POLProfile
 
         private void StoreFriendList(Client client, byte[] recvObj)
         {
-            Program.Log.Info(Utils.ByteArrayToHex(recvObj));
             Program.Log.Info($"{client.GetPolProData()} storing friend list.");
             if (recvObj.Length < FriendRequestHeader.SIZE)
             {
@@ -277,7 +276,6 @@ namespace Crystal.POLProfile
 
         private void WriteFile(Client client, byte[] recvObj)
         {
-            Program.Log.Info(Utils.ByteArrayToHex(recvObj));
             FileOperation request = MemoryMarshal.Cast<byte, FileOperation>(recvObj.AsSpan()[0..FileOperation.SIZE_WRITE])[0];
             ReadOnlySpan<byte> fileData = recvObj.AsSpan()[FileOperation.SIZE_WRITE..];
             string polId = SqCrypto.PolIdToPolProData(request.PolProId, out _, out byte domain);
@@ -294,8 +292,10 @@ namespace Crystal.POLProfile
                     b64Header = segment;
                     header = MessageHeader.FromBytes(headerBytes);
 
+#if DEBUG
                     Program.Log.Debug("===Notice Header===");
                     Program.Log.Debug("\n" + Utils.ByteArrayToHex(headerBytes));
+#endif
                 }
             }
 
@@ -732,7 +732,6 @@ namespace Crystal.POLProfile
             byte[] randomValue = new byte[0x10];
             RandomNumberGenerator.Fill(randomValue);
             byte[] contentsHash = SqCrypto.PolGenerateContentsAuthHashCode(randomValue, client.GetLoginTime(), Utils.SwapEndian(client.GetCrypto().GetBlowKeyUInt64()));
-            Program.Log.Info($"\nRandValue: {BitConverter.ToString(randomValue)}\n, ContentHash: {BitConverter.ToString(contentsHash)}\n");
             Database.SaveContentsAuth(client.GetPolProData(), randomValue, contentsHash);
 
             // Send Random Value Binary back to the client
@@ -836,7 +835,6 @@ namespace Crystal.POLProfile
             List<PolBesColumnArgument> whereArgs = PolBesDb.ReadColumnArgument(searchRequest.WhereHeader.ContentClass, searchRequest.WhereHeader.NumColumns, recvObj.AsSpan()[DatabaseSearchRequest.SIZE..], out int _);
 
             Program.Log.Info($"{client.GetPolProData()} performing polbes search for content class: {searchRequest.WhereHeader.ContentClass}.");
-            Program.Log.Info("\n\n" + Utils.ByteArrayToHex(recvObj));
 
             // Get request data from the DB
             byte[] result = PolBesDb.SearchPolBES(client.GetPolProData(), searchRequest.WhereHeader.ContentClass, whereArgs, out int numResults);
@@ -1071,10 +1069,12 @@ namespace Crystal.POLProfile
 
         public void HandleRequest(Client client, ushort opcode, byte[] obj = null)
         {
+#if DEBUG
             if (obj != null)
                 Program.Log.Debug($"Got Request:\n Opcode: {opcode:X}, Data:\n{Utils.ByteArrayToHex(obj)}");
             else
                 Program.Log.Debug($"Got Request:\n Opcode: {opcode:X}", opcode);
+#endif
 
             if (RequestHandlers.TryGetValue(opcode, out Action<Client, byte[]> value))
                 value(client, obj);
